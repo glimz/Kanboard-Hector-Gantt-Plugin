@@ -44,6 +44,10 @@ class TaskGanttFormatter extends BaseFormatter implements FormatterInterface
 
     private static $ids = [];
 
+    private $excludedColumns = null;
+
+    private $linkIdCache = [];
+
     /**
      * Cache for user group lookups
      *
@@ -72,12 +76,15 @@ class TaskGanttFormatter extends BaseFormatter implements FormatterInterface
     {
         $tasks = array();
         $links = array();
+        $excludedColumns = $this->getExcludedColumns();
 
         foreach ($this->query->findAll() as $task) {
 
-            // ✅ Skip tasks in Done column (filter by column name, not task status)
-            if (isset($task['column_name']) && strcasecmp($task['column_name'], 'Done') === 0) {
-                continue;
+            if (!empty($excludedColumns) && isset($task['column_name'])) {
+                $columnName = strtolower((string) $task['column_name']);
+                if (in_array($columnName, $excludedColumns, true)) {
+                    continue;
+                }
             }
 
             // ✅ Skip closed tasks (is_active == 0 means task is closed)
@@ -125,7 +132,7 @@ class TaskGanttFormatter extends BaseFormatter implements FormatterInterface
         }
 
         $data = [];
-        $parentId = -100000; // negative to avoid collisions
+        $parentId = $this->getGroupingSeed();
 
         foreach ($buckets as $label => $rows) {
             // compute summary range + avg progress
@@ -462,9 +469,63 @@ class TaskGanttFormatter extends BaseFormatter implements FormatterInterface
         return $subtask['status'] == 2; // Done
     }
 
+    private function getExcludedColumns(): array
+    {
+        if ($this->excludedColumns !== null) {
+            return $this->excludedColumns;
+        }
+
+        $raw = trim((string) $this->configModel->get('dhtmlgantt_excluded_columns', ''));
+        if ($raw === '') {
+            $this->excludedColumns = array();
+            return $this->excludedColumns;
+        }
+
+        $parts = array_filter(array_map('trim', explode(',', $raw)), function ($value) {
+            return $value !== '';
+        });
+
+        $this->excludedColumns = array_map('strtolower', $parts);
+        return $this->excludedColumns;
+    }
+
+    private function getGroupingSeed(): int
+    {
+        return -1 * (int) round(microtime(true) * 1000);
+    }
+
+    private function getLinkIdFromConfig(string $configKey, string $fallbackLabel): int
+    {
+        if (isset($this->linkIdCache[$configKey])) {
+            return $this->linkIdCache[$configKey];
+        }
+
+        $configuredId = (int) $this->configModel->get($configKey, 0);
+        if ($configuredId > 0) {
+            $this->linkIdCache[$configKey] = $configuredId;
+            return $configuredId;
+        }
+
+        $row = $this->db->table('links')->eq('label', $fallbackLabel)->findOne();
+        $resolvedId = $row ? (int) $row['id'] : 0;
+        $this->linkIdCache[$configKey] = $resolvedId;
+
+        return $resolvedId;
+    }
+
+    private function getLinkIds(): array
+    {
+        return array(
+            'parent' => $this->getLinkIdFromConfig('dhtmlgantt_link_parent_id', 'is a parent of'),
+            'child' => $this->getLinkIdFromConfig('dhtmlgantt_link_child_id', 'is a child of'),
+            'blocks' => $this->getLinkIdFromConfig('dhtmlgantt_link_blocks_id', 'blocks'),
+            'blocked_by' => $this->getLinkIdFromConfig('dhtmlgantt_link_blocked_by_id', 'is blocked by'),
+        );
+    }
+
     /**
      * Build taskId -> parentTaskId map using internal links
-     * Parent is detected from link labels: "is a child of" / "is a parent of"
+     * Parent is detected from configured link IDs.
      *
      * @param int[] $taskIds
      * @return array<int,int|null>
@@ -474,10 +535,14 @@ class TaskGanttFormatter extends BaseFormatter implements FormatterInterface
         if (empty($taskIds)) return [];
 
         $taskIdSet = array_flip($taskIds);
+        $linkIds = $this->getLinkIds();
+        $parentLinkId = (int) $linkIds['parent'];
+        $childLinkId = (int) $linkIds['child'];
+
         $rows = $this->db->table('task_has_links')
             ->join('links', 'id', 'link_id') // links.id = task_has_links.link_id
             ->columns(
-                'links.label',
+                'task_has_links.link_id',
                 'task_has_links.task_id',
                 'task_has_links.opposite_task_id'
             )
@@ -487,14 +552,14 @@ class TaskGanttFormatter extends BaseFormatter implements FormatterInterface
         $parent = [];
 
         foreach ($rows as $r) {
-            $label = $r['label'] ?? ($r['links.label'] ?? '');
+            $linkId = (int) ($r['link_id'] ?? ($r['task_has_links.link_id'] ?? 0));
             $left  = (int)($r['task_id'] ?? ($r['task_has_links.task_id'] ?? 0));
             $right = (int)($r['opposite_task_id'] ?? ($r['task_has_links.opposite_task_id'] ?? 0));
 
-            if ($label === 'is a child of') {
+            if ($childLinkId && $linkId === $childLinkId) {
                 // left (child) -> right (parent)
                 if (isset($taskIdSet[$left])) $parent[$left] = $right;
-            } elseif ($label === 'is a parent of') {
+            } elseif ($parentLinkId && $linkId === $parentLinkId) {
                 // left (parent) -> right (child)
                 if (isset($taskIdSet[$right])) $parent[$right] = $left;
             }
@@ -534,11 +599,15 @@ class TaskGanttFormatter extends BaseFormatter implements FormatterInterface
         $parentMap  = $this->buildParentMap($taskIds);
     
         // Pull dependency links (blocks / is blocked by)
+        $linkIds = $this->getLinkIds();
+        $blocksLinkId = (int) $linkIds['blocks'];
+        $blockedByLinkId = (int) $linkIds['blocked_by'];
+
         $rows = $this->db->table('task_has_links')
             ->join('links', 'id', 'link_id')
             ->columns(
                 'task_has_links.id',
-                'links.label',
+                'task_has_links.link_id',
                 'task_has_links.task_id',
                 'task_has_links.opposite_task_id'
             )
@@ -548,16 +617,16 @@ class TaskGanttFormatter extends BaseFormatter implements FormatterInterface
         foreach ($rows as $r) {
             $left   = (int) ( $r['task_id']          ?? ($r['task_has_links.task_id'] ?? 0) );
             $right  = (int) ( $r['opposite_task_id'] ?? ($r['task_has_links.opposite_task_id'] ?? 0) );
-            $label  =        ( $r['label']           ?? ($r['links.label'] ?? '') );
+            $linkId = (int) ( $r['link_id']          ?? ($r['task_has_links.link_id'] ?? 0) );
             $rowId  = (int) ( $r['id']               ?? ($r['task_has_links.id'] ?? 0) );
     
             if ($left === 0 || $right === 0) continue;
             if (!isset($taskIdSet[$right]))   continue;
     
             // Map to FS
-            if ($label === 'blocks') {
+            if ($blocksLinkId && $linkId === $blocksLinkId) {
                 $source = $left;  $target = $right;
-            } elseif ($label === 'is blocked by') {
+            } elseif ($blockedByLinkId && $linkId === $blockedByLinkId) {
                 $source = $right; $target = $left;
             } else {
                 continue; // ignore non-dependency relations
@@ -585,16 +654,20 @@ class TaskGanttFormatter extends BaseFormatter implements FormatterInterface
      */
     private function resolveParentId(int $taskId): ?int
     {
+        $linkIds = $this->getLinkIds();
+        $parentLinkId = (int) $linkIds['parent'];
+        $childLinkId = (int) $linkIds['child'];
+
         // Case 1: row says "task_id (child) is a child of opposite_task_id (parent)"
         $rows = $this->db->table('task_has_links')
             ->join('links', 'id', 'link_id')
-            ->columns('links.label', 'task_has_links.task_id', 'task_has_links.opposite_task_id')
+            ->columns('task_has_links.link_id', 'task_has_links.task_id', 'task_has_links.opposite_task_id')
             ->eq('task_has_links.task_id', $taskId)
             ->findAll();
 
         foreach ($rows as $r) {
-            $label = $r['label'] ?? ($r['links.label'] ?? '');
-            if ($label === 'is a child of') {
+            $linkId = (int) ($r['link_id'] ?? ($r['task_has_links.link_id'] ?? 0));
+            if ($childLinkId && $linkId === $childLinkId) {
                 return (int) ($r['opposite_task_id'] ?? ($r['task_has_links.opposite_task_id'] ?? 0)) ?: null;
             }
         }
@@ -602,13 +675,13 @@ class TaskGanttFormatter extends BaseFormatter implements FormatterInterface
         // Case 2: inverse row says "task_id (parent) is a parent of opposite_task_id (child == current task)"
         $rows = $this->db->table('task_has_links')
             ->join('links', 'id', 'link_id')
-            ->columns('links.label', 'task_has_links.task_id', 'task_has_links.opposite_task_id')
+            ->columns('task_has_links.link_id', 'task_has_links.task_id', 'task_has_links.opposite_task_id')
             ->eq('task_has_links.opposite_task_id', $taskId)
             ->findAll();
 
         foreach ($rows as $r) {
-            $label = $r['label'] ?? ($r['links.label'] ?? '');
-            if ($label === 'is a parent of') {
+            $linkId = (int) ($r['link_id'] ?? ($r['task_has_links.link_id'] ?? 0));
+            if ($parentLinkId && $linkId === $parentLinkId) {
                 return (int) ($r['task_id'] ?? ($r['task_has_links.task_id'] ?? 0)) ?: null;
             }
         }
@@ -626,17 +699,20 @@ class TaskGanttFormatter extends BaseFormatter implements FormatterInterface
     private function getChildrenIds(int $parentId): array
     {
         $childIds = [];
+        $linkIds = $this->getLinkIds();
+        $parentLinkId = (int) $linkIds['parent'];
+        $childLinkId = (int) $linkIds['child'];
 
         // Direct links where this task is recorded as the parent (task_id)
         $rows = $this->db->table('task_has_links')
             ->join('links', 'id', 'link_id')
-            ->columns('links.label', 'task_has_links.task_id', 'task_has_links.opposite_task_id')
+            ->columns('task_has_links.link_id', 'task_has_links.task_id', 'task_has_links.opposite_task_id')
             ->eq('task_has_links.task_id', $parentId)
             ->findAll();
 
         foreach ($rows as $row) {
-            $label = $row['label'] ?? ($row['links.label'] ?? '');
-            if ($label === 'is a parent of') {
+            $linkId = (int) ($row['link_id'] ?? ($row['task_has_links.link_id'] ?? 0));
+            if ($parentLinkId && $linkId === $parentLinkId) {
                 $childId = (int) ($row['opposite_task_id'] ?? ($row['task_has_links.opposite_task_id'] ?? 0));
                 if ($childId > 0) {
                     $childIds[$childId] = $childId;
@@ -647,13 +723,13 @@ class TaskGanttFormatter extends BaseFormatter implements FormatterInterface
         // Inverse links where this task is recorded as the parent (opposite_task_id)
         $rows = $this->db->table('task_has_links')
             ->join('links', 'id', 'link_id')
-            ->columns('links.label', 'task_has_links.task_id', 'task_has_links.opposite_task_id')
+            ->columns('task_has_links.link_id', 'task_has_links.task_id', 'task_has_links.opposite_task_id')
             ->eq('task_has_links.opposite_task_id', $parentId)
             ->findAll();
 
         foreach ($rows as $row) {
-            $label = $row['label'] ?? ($row['links.label'] ?? '');
-            if ($label === 'is a child of') {
+            $linkId = (int) ($row['link_id'] ?? ($row['task_has_links.link_id'] ?? 0));
+            if ($childLinkId && $linkId === $childLinkId) {
                 $childId = (int) ($row['task_id'] ?? ($row['task_has_links.task_id'] ?? 0));
                 if ($childId > 0) {
                     $childIds[$childId] = $childId;

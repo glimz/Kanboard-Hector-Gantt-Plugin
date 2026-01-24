@@ -22,6 +22,8 @@ use Kanboard\Core\Base;
  */
 class ProjectGanttFormatter extends Base
 {
+    private $linkIdCache = [];
+
     /**
      * Format tasks for DHtmlX Gantt
      *
@@ -199,10 +201,39 @@ class ProjectGanttFormatter extends Base
         // Make completed tasks readonly
         return $task['is_active'] == 0;
     }
+
+    private function getLinkIdFromConfig(string $configKey, string $fallbackLabel): int
+    {
+        if (isset($this->linkIdCache[$configKey])) {
+            return $this->linkIdCache[$configKey];
+        }
+
+        $configuredId = (int) $this->configModel->get($configKey, 0);
+        if ($configuredId > 0) {
+            $this->linkIdCache[$configKey] = $configuredId;
+            return $configuredId;
+        }
+
+        $row = $this->db->table('links')->eq('label', $fallbackLabel)->findOne();
+        $resolvedId = $row ? (int) $row['id'] : 0;
+        $this->linkIdCache[$configKey] = $resolvedId;
+
+        return $resolvedId;
+    }
+
+    private function getLinkIds(): array
+    {
+        return array(
+            'parent' => $this->getLinkIdFromConfig('dhtmlgantt_link_parent_id', 'is a parent of'),
+            'child' => $this->getLinkIdFromConfig('dhtmlgantt_link_child_id', 'is a child of'),
+            'blocks' => $this->getLinkIdFromConfig('dhtmlgantt_link_blocks_id', 'blocks'),
+            'blocked_by' => $this->getLinkIdFromConfig('dhtmlgantt_link_blocked_by_id', 'is blocked by'),
+        );
+    }
     
     /**
      * Build taskId -> parentTaskId map using internal links
-     * Parent is detected from link labels: "is a child of" / "is a parent of"
+     * Parent is detected from configured link IDs.
      *
      * @param int[] $taskIds
      * @return array<int,int|null>
@@ -212,10 +243,14 @@ class ProjectGanttFormatter extends Base
         if (empty($taskIds)) return [];
 
         $taskIdSet = array_flip($taskIds);
+        $linkIds = $this->getLinkIds();
+        $parentLinkId = (int) $linkIds['parent'];
+        $childLinkId = (int) $linkIds['child'];
+
         $rows = $this->db->table('task_has_links')
             ->join('links', 'id', 'link_id') // links.id = task_has_links.link_id
             ->columns(
-                'links.label',
+                'task_has_links.link_id',
                 'task_has_links.task_id',
                 'task_has_links.opposite_task_id'
             )
@@ -225,14 +260,14 @@ class ProjectGanttFormatter extends Base
         $parent = [];
 
         foreach ($rows as $r) {
-            $label = $r['label'] ?? ($r['links.label'] ?? '');
+            $linkId = (int) ($r['link_id'] ?? ($r['task_has_links.link_id'] ?? 0));
             $left  = (int)($r['task_id'] ?? ($r['task_has_links.task_id'] ?? 0));
             $right = (int)($r['opposite_task_id'] ?? ($r['task_has_links.opposite_task_id'] ?? 0));
 
-            if ($label === 'is a child of') {
+            if ($childLinkId && $linkId === $childLinkId) {
                 // left (child) -> right (parent)
                 if (isset($taskIdSet[$left])) $parent[$left] = $right;
-            } elseif ($label === 'is a parent of') {
+            } elseif ($parentLinkId && $linkId === $parentLinkId) {
                 // left (parent) -> right (child)
                 if (isset($taskIdSet[$right])) $parent[$right] = $left;
             }
@@ -273,11 +308,15 @@ class ProjectGanttFormatter extends Base
         $taskSet  = array_flip($taskIds);
         $parentMap = $this->buildParentMap($taskIds);
 
+        $linkIds = $this->getLinkIds();
+        $blocksLinkId = (int) $linkIds['blocks'];
+        $blockedByLinkId = (int) $linkIds['blocked_by'];
+
         $rows = $this->db->table('task_has_links')
             ->join('links', 'id', 'link_id')
             ->columns(
                 'task_has_links.id',
-                'links.label',
+                'task_has_links.link_id',
                 'task_has_links.task_id',
                 'task_has_links.opposite_task_id'
             )
@@ -287,15 +326,15 @@ class ProjectGanttFormatter extends Base
         foreach ($rows as $r) {
             $left   = (int) ( $r['task_id']          ?? ($r['task_has_links.task_id'] ?? 0) );
             $right  = (int) ( $r['opposite_task_id'] ?? ($r['task_has_links.opposite_task_id'] ?? 0) );
-            $label  =        ( $r['label']           ?? ($r['links.label'] ?? '') );
+            $linkId = (int) ( $r['link_id']          ?? ($r['task_has_links.link_id'] ?? 0) );
             $rowId  = (int) ( $r['id']               ?? ($r['task_has_links.id'] ?? 0) );
 
             if ($left === 0 || $right === 0) continue;
             if (!isset($taskSet[$right]))     continue;
 
-            if ($label === 'blocks') {
+            if ($blocksLinkId && $linkId === $blocksLinkId) {
                 $source = $left;  $target = $right;
-            } elseif ($label === 'is blocked by') {
+            } elseif ($blockedByLinkId && $linkId === $blockedByLinkId) {
                 $source = $right; $target = $left;
             } else {
                 continue;
@@ -322,16 +361,20 @@ class ProjectGanttFormatter extends Base
      */
     private function resolveParentId(int $taskId): ?int
     {
+        $linkIds = $this->getLinkIds();
+        $parentLinkId = (int) $linkIds['parent'];
+        $childLinkId = (int) $linkIds['child'];
+
         // Case 1: row says "task_id (child) is a child of opposite_task_id (parent)"
         $rows = $this->db->table('task_has_links')
             ->join('links', 'id', 'link_id')
-            ->columns('links.label', 'task_has_links.task_id', 'task_has_links.opposite_task_id')
+            ->columns('task_has_links.link_id', 'task_has_links.task_id', 'task_has_links.opposite_task_id')
             ->eq('task_has_links.task_id', $taskId)
             ->findAll();
 
         foreach ($rows as $r) {
-            $label = $r['label'] ?? ($r['links.label'] ?? '');
-            if ($label === 'is a child of') {
+            $linkId = (int) ($r['link_id'] ?? ($r['task_has_links.link_id'] ?? 0));
+            if ($childLinkId && $linkId === $childLinkId) {
                 return (int) ($r['opposite_task_id'] ?? ($r['task_has_links.opposite_task_id'] ?? 0)) ?: null;
             }
         }
@@ -339,13 +382,13 @@ class ProjectGanttFormatter extends Base
         // Case 2: inverse row says "task_id (parent) is a parent of opposite_task_id (child == current task)"
         $rows = $this->db->table('task_has_links')
             ->join('links', 'id', 'link_id')
-            ->columns('links.label', 'task_has_links.task_id', 'task_has_links.opposite_task_id')
+            ->columns('task_has_links.link_id', 'task_has_links.task_id', 'task_has_links.opposite_task_id')
             ->eq('task_has_links.opposite_task_id', $taskId)
             ->findAll();
 
         foreach ($rows as $r) {
-            $label = $r['label'] ?? ($r['links.label'] ?? '');
-            if ($label === 'is a parent of') {
+            $linkId = (int) ($r['link_id'] ?? ($r['task_has_links.link_id'] ?? 0));
+            if ($parentLinkId && $linkId === $parentLinkId) {
                 return (int) ($r['task_id'] ?? ($r['task_has_links.task_id'] ?? 0)) ?: null;
             }
         }

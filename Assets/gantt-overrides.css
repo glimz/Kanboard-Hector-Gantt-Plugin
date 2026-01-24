@@ -84,7 +84,11 @@
 .gantt_task_link div.gantt_link_arrow::before,
 .gantt_task_link div.gantt_link_arrow:before,
 .gantt_link_arrow::before,
-.gantt_link_arrow:before {
+.gantt_link_arrow:before,
+.gantt_task_link div.gantt_link_arrow::after,
+.gantt_task_link div.gantt_link_arrow:after,
+.gantt_link_arrow::after,
+.gantt_link_arrow:after {
     content: '' !important;
     display: none !important;
     font-size: 0 !important;
@@ -105,6 +109,11 @@ div.gantt_link_arrow {
     font-family: none !important;
     background: transparent !important;
     color: transparent !important;
+    box-shadow: none !important;
+    filter: none !important;
+    outline: none !important;
+    background-image: none !important;
+    border-image: none !important;
     /* Now apply border-based triangle */
     border-style: solid !important;
     border-width: 7px 0 7px 10px !important;
@@ -152,7 +161,7 @@ body.gantt-dark-mode #dhtmlx-gantt-chart .gantt_link_arrow,
 body.gantt-dark-mode .gantt_task_link .gantt_link_arrow,
 body.gantt-dark-mode .gantt_link_arrow,
 body.gantt-dark-mode div.gantt_link_arrow {
-    border-color: transparent transparent transparent #ffffff !important;
+    border-color: transparent transparent transparent #4a8f43 !important;
     width: 0 !important;
     height: 0 !important;
     background: transparent !important;
@@ -167,7 +176,7 @@ body.gantt-dark-mode .gantt_link_arrow_right,
 body.gantt-dark-mode .gantt_link_arrow.gantt_link_arrow_right,
 body.gantt-dark-mode div.gantt_link_arrow.gantt_link_arrow_right {
     border-width: 7px 0 7px 10px !important;
-    border-color: transparent transparent transparent #ffffff !important;
+    border-color: transparent transparent transparent #4a8f43 !important;
 }
 
 /* Dark mode: Arrow pointing LEFT */
@@ -177,7 +186,7 @@ body.gantt-dark-mode .gantt_link_arrow_left,
 body.gantt-dark-mode .gantt_link_arrow.gantt_link_arrow_left,
 body.gantt-dark-mode div.gantt_link_arrow.gantt_link_arrow_left {
     border-width: 7px 10px 7px 0 !important;
-    border-color: transparent #ffffff transparent transparent !important;
+    border-color: transparent #4a8f43 transparent transparent !important;
 }
 
 /* Dark mode: Arrow pointing DOWN */
@@ -187,7 +196,7 @@ body.gantt-dark-mode .gantt_link_arrow_down,
 body.gantt-dark-mode .gantt_link_arrow.gantt_link_arrow_down,
 body.gantt-dark-mode div.gantt_link_arrow.gantt_link_arrow_down {
     border-width: 10px 7px 0 7px !important;
-    border-color: #ffffff transparent transparent transparent !important;
+    border-color: #4a8f43 transparent transparent transparent !important;
 }
 
 /* Dark mode: Arrow pointing UP */
@@ -197,11 +206,34 @@ body.gantt-dark-mode .gantt_link_arrow_up,
 body.gantt-dark-mode .gantt_link_arrow.gantt_link_arrow_up,
 body.gantt-dark-mode div.gantt_link_arrow.gantt_link_arrow_up {
     border-width: 0 7px 10px 7px !important;
-    border-color: transparent transparent #ffffff transparent !important;
+    border-color: transparent transparent #4a8f43 transparent !important;
 }
 
 body.gantt-dark-mode .gantt_task_link .gantt_line_wrapper div {
     background-color: #ffffff !important;
+}
+
+/* Dark mode: remove black artifacts at 90-degree link turns */
+body.gantt-dark-mode .gantt_line_wrapper .gantt_line_point,
+body.gantt-dark-mode .gantt_line_wrapper .gantt_line_point::before,
+body.gantt-dark-mode .gantt_line_wrapper .gantt_line_point::after,
+body.gantt-dark-mode .gantt_link_point,
+body.gantt-dark-mode .gantt_link_control .gantt_link_point,
+body.gantt-dark-mode .gantt_link_control div {
+    background-color: #ffffff !important;
+    border-color: #ffffff !important;
+    box-shadow: none !important;
+    outline: none !important;
+    filter: none !important;
+}
+
+/* Dark mode: hide corner nodes so line segments meet directly */
+body.gantt-dark-mode .gantt_link_corner,
+body.gantt-dark-mode .gantt_link_corner::before,
+body.gantt-dark-mode .gantt_link_corner::after {
+    display: none !important;
+    width: 0 !important;
+    height: 0 !important;
 }
 
 /* Any remaining icon elements that need to be replaced */
@@ -355,6 +387,63 @@ label.dhtmlx-toggle {
 /* Legend headers (Task Types, Task Categories) */
 .dhtmlx-legend-column strong {
     /* No opacity override */
+}
+
+/* Match light-mode project view tabs in dark mode by overriding view CSS variables. */
+body.gantt-dark-mode .project-header {
+    --views-background-color: #fafafa !important;
+    --views-border-color: #dddddd !important;
+    --views-active-color: #000000 !important;
+    --color-light: #999999 !important;
+    --color-primary: #333333 !important;
+}
+
+body.gantt-dark-mode .project-header ul.views li a {
+    background: transparent !important;
+}
+
+body.gantt-dark-mode .project-header .dropdown a,
+body.gantt-dark-mode .project-header .dropdown-component a,
+body.gantt-dark-mode .project-header .menu a,
+body.gantt-dark-mode .project-header .filter-box-component a {
+    background: transparent !important;
+}
+
+body.gantt-dark-mode .project-header .search .input-addon-item,
+body.gantt-dark-mode .project-header .search .input-addon-item a,
+body.gantt-dark-mode .project-header .dropdown-menu-link-icon {
+    background: transparent !important;
+    border: 0 !important;
+    box-shadow: none !important;
+}
+
+body.gantt-dark-mode .project-header .search .input-addon-item .dropdown,
+body.gantt-dark-mode .project-header .search .input-addon-item .dropdown-menu-link-icon {
+    background: transparent !important;
+    border: 0 !important;
+    box-shadow: none !important;
+}
+
+body.gantt-dark-mode .project-header .search .input-addon,
+body.gantt-dark-mode .project-header .search .input-addon-field {
+    border: 0 !important;
+    box-shadow: none !important;
+}
+
+body.gantt-dark-mode .project-header .search .input-addon-field:not(:first-child),
+body.gantt-dark-mode .project-header .search .input-addon-item:not(:first-child) {
+    border-left: 0 !important;
+}
+
+body.gantt-dark-mode .project-header .search {
+    border: 0 !important;
+    box-shadow: none !important;
+    background: transparent !important;
+}
+
+body.gantt-dark-mode .project-header .search .input-addon-field {
+    background: #fafafa !important;
+    color: #333333 !important;
 }
 
 /* Legend note text */

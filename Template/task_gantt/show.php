@@ -24,10 +24,17 @@
  * See KB_COMMENT_TABLE.md for a full description of the KB_* tags
  * used across this plugin.
  */
+
+$pluginId = basename(dirname(__DIR__, 2));
+$labels = array(
+    'unassigned' => t('Unassigned'),
+    'no_sprint' => t('No Sprint'),
+    'new_sprint' => t('New Sprint'),
+);
 ?>
 
 <section id="main" style="display: flex; flex-direction: column; height: 100%;">
-    <?= $this->projectHeader->render($project, 'TaskGanttController', 'show', false, 'DhtmlGantt') ?>
+    <?= $this->projectHeader->render($project, 'TaskGanttController', 'show', false, $pluginId) ?>
 
     <?php
         // read current sorting and group selection passed from controller
@@ -47,7 +54,7 @@
                     array(
                         'project_id' => $project['id'],
                         'sorting'    => 'board',
-                        'plugin'     => 'DhtmlGantt',
+                        'plugin'     => $pluginId,
                         'group_by'   => $cur
                     )
                 ) ?>
@@ -63,7 +70,7 @@
                     array(
                         'project_id' => $project['id'],
                         'sorting'    => 'date',
-                        'plugin'     => 'DhtmlGantt',
+                        'plugin'     => $pluginId,
                         'group_by'   => $cur
                     )
                 ) ?>
@@ -154,12 +161,15 @@
              data-group-by="<?= $cur ?>" 
              style="flex: 1; width: 100%; min-height: 0; position: relative;"
              data-tasks='<?= htmlspecialchars(json_encode($tasks), ENT_QUOTES, 'UTF-8') ?>'
-             data-update-url="<?= $this->url->href('TaskGanttController', 'save', array('project_id' => $project['id'], 'plugin' => 'DhtmlGantt')) ?>"
-             data-create-url="<?= $this->url->href('TaskGanttController', 'create', array('project_id' => $project['id'], 'plugin' => 'DhtmlGantt')) ?>"
-             data-remove-url="<?= $this->url->href('TaskGanttController', 'remove', array('project_id' => $project['id'], 'plugin' => 'DhtmlGantt')) ?>"
-             data-create-link-url="<?= $this->url->href('TaskGanttController', 'dependency', array('project_id' => $project['id'], 'plugin' => 'DhtmlGantt')) ?>"
-             data-remove-link-url="<?= $this->url->href('TaskGanttController', 'removeDependency', array('project_id' => $project['id'], 'plugin' => 'DhtmlGantt')) ?>"
-             data-get-data-url="<?= $this->url->href('TaskGanttController', 'getData', array('project_id' => $project['id'], 'plugin' => 'DhtmlGantt')) ?>">
+             data-update-url="<?= $this->url->href('TaskGanttController', 'save', array('project_id' => $project['id'], 'plugin' => $pluginId)) ?>"
+             data-create-url="<?= $this->url->href('TaskGanttController', 'create', array('project_id' => $project['id'], 'plugin' => $pluginId)) ?>"
+             data-remove-url="<?= $this->url->href('TaskGanttController', 'remove', array('project_id' => $project['id'], 'plugin' => $pluginId)) ?>"
+             data-create-link-url="<?= $this->url->href('TaskGanttController', 'dependency', array('project_id' => $project['id'], 'plugin' => $pluginId)) ?>"
+             data-remove-link-url="<?= $this->url->href('TaskGanttController', 'removeDependency', array('project_id' => $project['id'], 'plugin' => $pluginId)) ?>"
+             data-get-data-url="<?= $this->url->href('TaskGanttController', 'getData', array('project_id' => $project['id'], 'plugin' => $pluginId)) ?>"
+             data-project-members-url="<?= $this->url->href('TaskGanttController', 'getProjectMembers', array('project_id' => $project['id'], 'plugin' => $pluginId)) ?>"
+             data-task-view-url-template="<?= $this->url->href('TaskViewController', 'show', array('project_id' => $project['id'], 'task_id' => '__TASK_ID__')) ?>"
+             data-i18n='<?= htmlspecialchars(json_encode($labels), ENT_QUOTES, 'UTF-8') ?>'>
         </div>
 
         <!-- Task Information Panel -->

@@ -1,4 +1,4 @@
-plugin := DhtmlGantt
+plugin := $(notdir $(CURDIR))
 version := 1.0.0
 
 all:

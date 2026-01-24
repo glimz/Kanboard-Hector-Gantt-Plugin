@@ -34,6 +34,8 @@ use Kanboard\Model\TaskModel;
  */
 class TaskGanttController extends BaseController
 {
+    private $linkIdCache = [];
+
     // ===== KB_Backend_Controller: Main Gantt view endpoint =====
     /**
      * Show Gantt chart for one project
@@ -46,7 +48,10 @@ class TaskGanttController extends BaseController
             $search = $this->helper->projectHeader->getSearchQuery($project);
             $search = $this->enhanceSearchQuery($search);
         } else {
-            $search = 'status:open status:closed';
+            $search = $this->getDefaultSearchQuery();
+            if ($search !== '') {
+                $search = $this->enhanceSearchQuery($search);
+            }
         }
 
         $sorting = $this->request->getStringParam('sorting', '');
@@ -82,8 +87,9 @@ class TaskGanttController extends BaseController
         // ✅ Get only groups used in this project (not all groups in the system)
         $groups = $this->getProjectGroups($project['id']);
 
+        $pluginId = $this->getPluginId();
         $this->response->html($this->helper->layout->app(
-            'DhtmlGantt:task_gantt/show',
+            $pluginId.':task_gantt/show',
             array(
                 'project'          => $project,
                 'title'            => $project['name'],
@@ -109,7 +115,10 @@ class TaskGanttController extends BaseController
             $search = $this->helper->projectHeader->getSearchQuery($project);
             $search = $this->enhanceSearchQuery($search);
         } else {
-            $search = 'status:open status:closed';
+            $search = $this->getDefaultSearchQuery();
+            if ($search !== '') {
+                $search = $this->enhanceSearchQuery($search);
+            }
         }
 
         $sorting = $this->request->getStringParam('sorting', '');
@@ -238,7 +247,7 @@ class TaskGanttController extends BaseController
             
             
             // Get the link ID for "is a parent of"
-            $linkId = $this->getLinkIdByLabel('is a parent of');
+            $linkId = $this->getLinkIdFromConfig('dhtmlgantt_link_parent_id', 'is a parent of');
             
             if (!$linkId) {
             } else {
@@ -351,7 +360,7 @@ class TaskGanttController extends BaseController
 
             // If sprint, create parent-child links immediately
             if ($createdTaskType === 'sprint' && !empty($data['child_tasks']) && is_array($data['child_tasks'])) {
-                $linkId = $this->getLinkIdByLabel('is a parent of');
+                $linkId = $this->getLinkIdFromConfig('dhtmlgantt_link_parent_id', 'is a parent of');
                 if ($linkId) {
                     $childIds = array_values(array_unique(array_map('intval', $data['child_tasks'])));
                     foreach ($childIds as $childId) {
@@ -443,25 +452,18 @@ class TaskGanttController extends BaseController
             // type = 'child' means creating parent-child relationship (subtask)
             // type = '1' or default means creating dependency (blocks)
             $linkType = isset($data['type']) ? $data['type'] : 'blocks';
-            $linkLabel = 'blocks'; // default
-            
-            if ($linkType === 'child' || $linkType === '1') {
-                // Creating parent-child relationship: source is child of target
-                $linkLabel = 'is a child of';
-            } else {
-                // Creating dependency: source blocks target
-                $linkLabel = 'blocks';
-            }
-            
-            $linkId = $this->getLinkIdByLabel($linkLabel);
-            
+            $isParentChild = ($linkType === 'child' || $linkType === '1');
+            $linkId = $isParentChild
+                ? $this->getLinkIdFromConfig('dhtmlgantt_link_child_id', 'is a child of')
+                : $this->getLinkIdFromConfig('dhtmlgantt_link_blocks_id', 'blocks');
+
             if (!$linkId) {
-                $this->response->json(array('result' => 'error', 'message' => 'Link type "' . $linkLabel . '" not found'), 500);
+                $this->response->json(array('result' => 'error', 'message' => 'Link type not configured'), 500);
                 return;
             }
-            
-            // ✅ Check for circular dependencies ONLY for "blocks" relationships, NOT parent-child
-            if ($linkLabel === 'blocks' && $this->wouldCreateCircularDependency($sourceTaskId, $targetTaskId)) {
+
+            // ? Check for circular dependencies ONLY for "blocks" relationships, NOT parent-child
+            if (!$isParentChild && $this->wouldCreateCircularDependency($sourceTaskId, $targetTaskId)) {
                 $this->response->json(array('result' => 'error', 'message' => 'Circular dependency detected'), 400);
                 return;
             }
@@ -615,15 +617,25 @@ class TaskGanttController extends BaseController
 
         $visited[] = $taskId;
         $dependentTasks = array();
+        $linkIds = $this->getLinkIds();
+        $blocksLinkId = (int) $linkIds['blocks'];
+        $blockedByLinkId = (int) $linkIds['blocked_by'];
 
         // Get all tasks that have this task as a dependency
         $links = $this->taskLinkModel->getAll($taskId);
         
         foreach ($links as $link) {
             // ✅ ONLY check "blocks" relationships, skip parent-child relationships
-            $linkLabel = strtolower($link['label'] ?? '');
-            if ($linkLabel !== 'blocks' && $linkLabel !== 'is blocked by') {
-                continue; // Skip non-dependency links (e.g., parent-child)
+            $linkId = isset($link['link_id']) ? (int) $link['link_id'] : 0;
+            if ($linkId) {
+                if ($linkId !== $blocksLinkId && $linkId !== $blockedByLinkId) {
+                    continue; // Skip non-dependency links (e.g., parent-child)
+                }
+            } else {
+                $linkLabel = strtolower($link['label'] ?? '');
+                if ($linkLabel !== 'blocks' && $linkLabel !== 'is blocked by') {
+                    continue; // Skip non-dependency links (e.g., parent-child)
+                }
             }
             
             $dependentTaskId = $link['task_id'];
@@ -640,30 +652,61 @@ class TaskGanttController extends BaseController
     /**
      * Get link ID by label (e.g., 'blocks', 'is blocked by')
      */
+    private function getLinkIdFromConfig(string $configKey, string $fallbackLabel): int
+    {
+        if (isset($this->linkIdCache[$configKey])) {
+            return $this->linkIdCache[$configKey];
+        }
+
+        $configuredId = (int) $this->configModel->get($configKey, 0);
+        if ($configuredId > 0) {
+            $this->linkIdCache[$configKey] = $configuredId;
+            return $configuredId;
+        }
+
+        $resolvedId = $this->getLinkIdByLabel($fallbackLabel);
+        $this->linkIdCache[$configKey] = $resolvedId;
+
+        return $resolvedId;
+    }
+
+    private function getLinkIds(): array
+    {
+        return array(
+            'parent' => $this->getLinkIdFromConfig('dhtmlgantt_link_parent_id', 'is a parent of'),
+            'child' => $this->getLinkIdFromConfig('dhtmlgantt_link_child_id', 'is a child of'),
+            'blocks' => $this->getLinkIdFromConfig('dhtmlgantt_link_blocks_id', 'blocks'),
+            'blocked_by' => $this->getLinkIdFromConfig('dhtmlgantt_link_blocked_by_id', 'is blocked by'),
+        );
+    }
+
     private function getLinkIdByLabel($label)
     {
         $link = $this->db->table('links')->eq('label', $label)->findOne();
-        return $link ? $link['id'] : null;
+        return $link ? (int) $link['id'] : 0;
     }
     
     /**
      * Get existing child task IDs for a parent task (sprint)
-     * Reads from task_has_links table using "is a parent of" / "is a child of" labels
+     * Reads from task_has_links table using configured link IDs.
      */
     private function getExistingChildIds($parentId)
     {
         $childIds = array();
+        $linkIds = $this->getLinkIds();
+        $parentLinkId = (int) $linkIds['parent'];
+        $childLinkId = (int) $linkIds['child'];
         
-        // Case 1: Links where parent is task_id with label "is a parent of"
+        // Case 1: Links where parent is task_id with link_id for parent
         $rows = $this->db->table('task_has_links')
             ->join('links', 'id', 'link_id')
-            ->columns('links.label', 'task_has_links.opposite_task_id')
+            ->columns('task_has_links.link_id', 'task_has_links.opposite_task_id')
             ->eq('task_has_links.task_id', $parentId)
             ->findAll();
         
         foreach ($rows as $row) {
-            $label = $row['label'] ?? ($row['links.label'] ?? '');
-            if ($label === 'is a parent of') {
+            $linkId = (int) ($row['link_id'] ?? ($row['task_has_links.link_id'] ?? 0));
+            if ($parentLinkId && $linkId == $parentLinkId) {
                 $childId = (int) ($row['opposite_task_id'] ?? ($row['task_has_links.opposite_task_id'] ?? 0));
                 if ($childId > 0) {
                     $childIds[] = $childId;
@@ -671,16 +714,16 @@ class TaskGanttController extends BaseController
             }
         }
         
-        // Case 2: Links where parent is opposite_task_id with label "is a child of"
+        // Case 2: Links where parent is opposite_task_id with link_id for child
         $rows = $this->db->table('task_has_links')
             ->join('links', 'id', 'link_id')
-            ->columns('links.label', 'task_has_links.task_id')
+            ->columns('task_has_links.link_id', 'task_has_links.task_id')
             ->eq('task_has_links.opposite_task_id', $parentId)
             ->findAll();
         
         foreach ($rows as $row) {
-            $label = $row['label'] ?? ($row['links.label'] ?? '');
-            if ($label === 'is a child of') {
+            $linkId = (int) ($row['link_id'] ?? ($row['task_has_links.link_id'] ?? 0));
+            if ($childLinkId && $linkId == $childLinkId) {
                 $childId = (int) ($row['task_id'] ?? ($row['task_has_links.task_id'] ?? 0));
                 if ($childId > 0) {
                     $childIds[] = $childId;
@@ -699,7 +742,7 @@ class TaskGanttController extends BaseController
         // Find and remove the link in task_has_links table
         // Could be stored as (parent, child, "is a parent of") OR (child, parent, "is a child of")
         
-        $linkId = $this->getLinkIdByLabel('is a parent of');
+        $linkId = $this->getLinkIdFromConfig('dhtmlgantt_link_parent_id', 'is a parent of');
         if ($linkId) {
             $this->db->table('task_has_links')
                 ->eq('task_id', $parentId)
@@ -708,7 +751,7 @@ class TaskGanttController extends BaseController
                 ->remove();
         }
         
-        $linkId = $this->getLinkIdByLabel('is a child of');
+        $linkId = $this->getLinkIdFromConfig('dhtmlgantt_link_child_id', 'is a child of');
         if ($linkId) {
             $this->db->table('task_has_links')
                 ->eq('task_id', $childId)
@@ -739,7 +782,7 @@ class TaskGanttController extends BaseController
             return;
         }
 
-        $linkId = $this->getLinkIdByLabel('is a parent of');
+        $linkId = $this->getLinkIdFromConfig('dhtmlgantt_link_parent_id', 'is a parent of');
         if ($linkId) {
             $this->taskLinkModel->create($newSprintId, $taskId, $linkId);
         }
@@ -747,15 +790,19 @@ class TaskGanttController extends BaseController
 
     private function getSprintParentId(int $childId): ?int
     {
+        $linkIds = $this->getLinkIds();
+        $parentLinkId = (int) $linkIds['parent'];
+        $childLinkId = (int) $linkIds['child'];
+
         $rows = $this->db->table('task_has_links')
             ->join('links', 'id', 'link_id')
-            ->columns('links.label', 'task_has_links.task_id', 'task_has_links.opposite_task_id')
+            ->columns('task_has_links.link_id', 'task_has_links.task_id', 'task_has_links.opposite_task_id')
             ->eq('task_has_links.task_id', $childId)
             ->findAll();
 
         foreach ($rows as $row) {
-            $label = $row['label'] ?? ($row['links.label'] ?? '');
-            if ($label === 'is a child of') {
+            $linkId = (int) ($row['link_id'] ?? ($row['task_has_links.link_id'] ?? 0));
+            if ($childLinkId && $linkId === $childLinkId) {
                 $parentId = (int) ($row['opposite_task_id'] ?? ($row['task_has_links.opposite_task_id'] ?? 0));
                 if ($parentId > 0 && $this->isSprintTask($parentId)) {
                     return $parentId;
@@ -765,13 +812,13 @@ class TaskGanttController extends BaseController
 
         $rows = $this->db->table('task_has_links')
             ->join('links', 'id', 'link_id')
-            ->columns('links.label', 'task_has_links.task_id', 'task_has_links.opposite_task_id')
+            ->columns('task_has_links.link_id', 'task_has_links.task_id', 'task_has_links.opposite_task_id')
             ->eq('task_has_links.opposite_task_id', $childId)
             ->findAll();
 
         foreach ($rows as $row) {
-            $label = $row['label'] ?? ($row['links.label'] ?? '');
-            if ($label === 'is a parent of') {
+            $linkId = (int) ($row['link_id'] ?? ($row['task_has_links.link_id'] ?? 0));
+            if ($parentLinkId && $linkId === $parentLinkId) {
                 $parentId = (int) ($row['task_id'] ?? ($row['task_has_links.task_id'] ?? 0));
                 if ($parentId > 0 && $this->isSprintTask($parentId)) {
                     return $parentId;
@@ -826,7 +873,12 @@ class TaskGanttController extends BaseController
         }
 
         // 4) Create internal link: “blocks” from source → target
-        $ok = $this->taskLinkModel->create($source, $target, $this->linkModel->getIdByLabel('blocks'));
+        $linkId = $this->getLinkIdFromConfig('dhtmlgantt_link_blocks_id', 'blocks');
+        if (!$linkId) {
+            return $this->response->json(['result' => 'error','message' => 'Link type not configured'], 500);
+        }
+
+        $ok = $this->taskLinkModel->create($source, $target, $linkId);
         if (!$ok) {
             return $this->response->json(['result' => 'error','message' => 'Could not create dependency'], 500);
         }
@@ -962,7 +1014,7 @@ class TaskGanttController extends BaseController
             // Add "Unassigned" option
             $formattedUsers[] = array(
                 'key' => 0,
-                'label' => 'Unassigned'
+                'label' => t('Unassigned')
             );
             
             // Format users
@@ -986,7 +1038,7 @@ class TaskGanttController extends BaseController
             // Add "No Category" option
             $formattedGroups[] = array(
                 'key' => 0,
-                'label' => 'No Category',
+                'label' => t('No Category'),
                 'color' => '#bdc3c7',
             );
             
@@ -1060,6 +1112,16 @@ class TaskGanttController extends BaseController
         
         // Return unique categories
         return array_values($categoryIds);
+    }
+
+    private function getDefaultSearchQuery(): string
+    {
+        return trim((string) $this->configModel->get('dhtmlgantt_default_search', ''));
+    }
+
+    private function getPluginId(): string
+    {
+        return basename(dirname(__DIR__));
     }
 
 }

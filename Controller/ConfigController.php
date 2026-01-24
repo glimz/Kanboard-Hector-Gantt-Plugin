@@ -17,7 +17,8 @@ class ConfigController extends BaseController
      */
     public function show()
     {
-        $this->response->html($this->helper->layout->config('DhtmlGantt:config/gantt', array(
+        $pluginId = $this->getPluginId();
+        $this->response->html($this->helper->layout->config($pluginId.':config/gantt', array(
             'title' => t('Hector Gantt Settings'),
             'values' => $this->configModel->getAll(),
             'errors' => array(),
@@ -37,6 +38,11 @@ class ConfigController extends BaseController
             $this->flash->failure(t('Unable to save settings.'));
         }
 
-        $this->response->redirect($this->helper->url->to('ConfigController', 'show', array('plugin' => 'DhtmlGantt')));
+        $this->response->redirect($this->helper->url->to('ConfigController', 'show', array('plugin' => $this->getPluginId())));
+    }
+
+    private function getPluginId(): string
+    {
+        return basename(dirname(__DIR__));
     }
 }

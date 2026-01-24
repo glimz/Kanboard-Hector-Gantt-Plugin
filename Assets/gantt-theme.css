@@ -954,29 +954,12 @@ body.gantt-dark-mode .project-header .select-dropdown-input-container *,
 body.gantt-dark-mode .select-dropdown-input-container input,
 body.gantt-dark-mode .project-header .select-dropdown-input,
 body.gantt-dark-mode .select-dropdown-input {
-    background-color: #000000 !important;
-    background: #000000 !important;
+    background-color: #151515 !important;
+    background: #151515 !important;
     color: #f5f5f5 !important;
-    border-color: #2f2f2f !important;
+    border-color: #2c2c2c !important;
 }
 
-body.gantt-dark-mode .project-header ul.views,
-body.gantt-dark-mode .project-header ul.views li,
-body.gantt-dark-mode .project-header ul.views li a {
-    background: #000000 !important;
-    color: #f5f5f5 !important;
-    border: 1px solid #2f2f2f !important;
-}
-
-body.gantt-dark-mode .project-header ul.views li a i,
-body.gantt-dark-mode .project-header .views li a i {
-    color: #f5f5f5 !important;
-}
-
-body.gantt-dark-mode .project-header ul.views li.active a {
-    background: #080808 !important;
-    border-color: #3a3a3a !important;
-}
 
 body.gantt-dark-mode .page-header .title a,
 body.gantt-dark-mode .page-header .title a i {

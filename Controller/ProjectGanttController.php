@@ -18,11 +18,12 @@ class ProjectGanttController extends BaseController
     public function show()
     {
         $project = $this->getProject();
+        $pluginId = $this->getPluginId();
         
-        $this->response->html($this->helper->layout->project('DhtmlGantt:project_gantt/show', array(
+        $this->response->html($this->helper->layout->project($pluginId.':project_gantt/show', array(
             'project' => $project,
             'title' => t('Gantt chart for "%s"', $project['name']),
-        ), 'DhtmlGantt:project_gantt/sidebar'));
+        ), $pluginId.':project_gantt/sidebar'));
     }
 
     /**
@@ -99,5 +100,10 @@ class ProjectGanttController extends BaseController
         } else {
             $this->response->json(array('result' => 'error'));
         }
+    }
+
+    private function getPluginId(): string
+    {
+        return basename(dirname(__DIR__));
     }
 }

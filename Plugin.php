@@ -12,32 +12,34 @@ class Plugin extends Base
 {
     public function initialize()
     {
+        $pluginId = $this->getPluginId();
+
         //
         // Routes
         //
         // Existing routes (keep if you still use TaskGanttController screens)
-        $this->route->addRoute('dhtmlgantt/:project_id', 'TaskGanttController', 'show', 'DhtmlGantt');
-        $this->route->addRoute('dhtmlgantt/:project_id/sort/:sorting', 'TaskGanttController', 'show', 'DhtmlGantt');
+        $this->route->addRoute('dhtmlgantt/:project_id', 'TaskGanttController', 'show', $pluginId);
+        $this->route->addRoute('dhtmlgantt/:project_id/sort/:sorting', 'TaskGanttController', 'show', $pluginId);
 
         // New routes for the dedicated Project Gantt page + data endpoint
-        $this->route->addRoute('project/:project_id/gantt', 'ProjectGanttController', 'show', 'DhtmlGantt');
-        $this->route->addRoute('project/:project_id/gantt/data', 'ProjectGanttController', 'tasks', 'DhtmlGantt');
+        $this->route->addRoute('project/:project_id/gantt', 'ProjectGanttController', 'show', $pluginId);
+        $this->route->addRoute('project/:project_id/gantt/data', 'ProjectGanttController', 'tasks', $pluginId);
         $this->route->addRoute(
             '/project/:project_id/move_dependencies/:enabled',
             'TaskGanttController',
             'saveMoveDependenciesSetting',
-            'DhtmlGantt'
+            $pluginId
         );
         
         // Task Gantt API routes for task operations and dependency management
-        $this->route->addRoute('dhtmlgantt/:project_id/save', 'TaskGanttController', 'save', 'DhtmlGantt');
-        $this->route->addRoute('dhtmlgantt/:project_id/create', 'TaskGanttController', 'create', 'DhtmlGantt');
-        $this->route->addRoute('dhtmlgantt/:project_id/remove', 'TaskGanttController', 'remove', 'DhtmlGantt');
+        $this->route->addRoute('dhtmlgantt/:project_id/save', 'TaskGanttController', 'save', $pluginId);
+        $this->route->addRoute('dhtmlgantt/:project_id/create', 'TaskGanttController', 'create', $pluginId);
+        $this->route->addRoute('dhtmlgantt/:project_id/remove', 'TaskGanttController', 'remove', $pluginId);
         // Dependency endpoints (unique paths; one registration each)
-        $this->route->addRoute('dhtmlgantt/:project_id/dependency/add',    'TaskGanttController', 'addDependency',    'DhtmlGantt');
-        $this->route->addRoute('dhtmlgantt/:project_id/dependency/remove', 'TaskGanttController', 'removeDependency', 'DhtmlGantt');
+        $this->route->addRoute('dhtmlgantt/:project_id/dependency/add',    'TaskGanttController', 'addDependency',    $pluginId);
+        $this->route->addRoute('dhtmlgantt/:project_id/dependency/remove', 'TaskGanttController', 'removeDependency', $pluginId);
         // (Optional) if you keep the generic POST for creation via `dependency()`:
-        $this->route->addRoute('dhtmlgantt/:project_id/dependency',        'TaskGanttController', 'dependency',       'DhtmlGantt');
+        $this->route->addRoute('dhtmlgantt/:project_id/dependency',        'TaskGanttController', 'dependency',       $pluginId);
 
 
         //
@@ -67,10 +69,10 @@ class Plugin extends Base
         //
         // Template hooks (menus, sidebar, etc.)
         //
-        $this->template->hook->attach('template:project-header:view-switcher', 'DhtmlGantt:project_header/views');
-        $this->template->hook->attach('template:project:dropdown', 'DhtmlGantt:project/dropdown');
-        $this->template->hook->attach('template:project-list:menu:after', 'DhtmlGantt:project_list/menu');
-        $this->template->hook->attach('template:config:sidebar', 'DhtmlGantt:config/sidebar');
+        $this->template->hook->attach('template:project-header:view-switcher', $pluginId.':project_header/views');
+        $this->template->hook->attach('template:project:dropdown', $pluginId.':project/dropdown');
+        $this->template->hook->attach('template:project-list:menu:after', $pluginId.':project_list/menu');
+        $this->template->hook->attach('template:config:sidebar', $pluginId.':config/sidebar');
 
         //
         // Assets (ensure correct load order)
@@ -82,17 +84,17 @@ class Plugin extends Base
         //   4) Final overrides CSS (gantt-overrides.css) — MUST load last
         //
         // 1) DHTMLX library first (vendor JS/CSS - do not modify)
-        $this->hook->on('template:layout:js',  array('template' => 'plugins/DhtmlGantt/Assets/dhtmlxgantt.js'));
-        $this->hook->on('template:layout:css', array('template' => 'plugins/DhtmlGantt/Assets/dhtmlxgantt.css'));
+        $this->hook->on('template:layout:js',  array('template' => 'plugins/'.$pluginId.'/Assets/dhtmlxgantt.js'));
+        $this->hook->on('template:layout:css', array('template' => 'plugins/'.$pluginId.'/Assets/dhtmlxgantt.css'));
 
         // 2) Our main integration and behavior (config + all custom logic)
-        $this->hook->on('template:layout:js',  array('template' => 'plugins/DhtmlGantt/Assets/dhtmlx-init.js'));
+        $this->hook->on('template:layout:js',  array('template' => 'plugins/'.$pluginId.'/Assets/dhtmlx-init.js'));
 
         // 3) Kanboard-specific theme styling (lightbox, workload, dark mode base)
-        $this->hook->on('template:layout:css', array('template' => 'plugins/DhtmlGantt/Assets/gantt-theme.css'));
+        $this->hook->on('template:layout:css', array('template' => 'plugins/'.$pluginId.'/Assets/gantt-theme.css'));
 
         // 4) Final overrides / CSP fixes (icon replacements, arrow heads, must load last)
-        $this->hook->on('template:layout:css', array('template' => 'plugins/DhtmlGantt/Assets/gantt-overrides.css'));
+        $this->hook->on('template:layout:css', array('template' => 'plugins/'.$pluginId.'/Assets/gantt-overrides.css'));
 
         //
         // Services
@@ -139,5 +141,10 @@ class Plugin extends Base
     public function getCompatibleVersion()
     {
         return '>1.2.3';
+    }
+
+    private function getPluginId(): string
+    {
+        return basename(__DIR__);
     }
 }

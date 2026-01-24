@@ -9,12 +9,12 @@ and dark-mode friendly styling.
 
 1. **Download the plugin code**
    - If you use the GitHub **“Download ZIP”** button, GitHub will create a folder like `Kanboard-Hector-Gantt-Plugin-main` after you unzip.
-2. **Rename the folder to match the plugin id**
-   - Rename that folder to **`DhtmlGantt`** (capital D, lowercase html, capital G).
+2. **Ensure the folder name matches the plugin id**
+   - The plugin uses the folder name as its id. Keep the default folder name, or update the folder name consistently if you customize it.
 3. **Copy into Kanboard**
-   - Move the renamed `DhtmlGantt` folder into your Kanboard `plugins/` directory, so the final path is: `KANBOARD_ROOT/plugins/DhtmlGantt`.
+   - Move the plugin folder into your Kanboard `plugins/` directory (for example: `KANBOARD_ROOT/plugins/<plugin-folder>`).
 4. **Verify assets**
-   - Ensure the DHtmlX assets are available under `plugins/DhtmlGantt/Assets/` (already included in this repo).
+   - Ensure the DHtmlX assets are available under `plugins/<plugin-folder>/Assets/` (already included in this repo).
 5. **Open the Gantt view in Kanboard**
    - In Kanboard, go to a project and use the `Gantt` view switcher in the header to open the chart.
 

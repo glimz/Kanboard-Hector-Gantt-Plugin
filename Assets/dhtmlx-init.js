@@ -59,9 +59,30 @@ window.projectSprints = [];  // Available sprint records for sprint selector
 window.__sprintShortcutMode = false;
 window.__inlineSprintFlow = null;
 
+var ganttI18nCache = null;
+function getGanttI18n() {
+    if (ganttI18nCache) {
+        return ganttI18nCache;
+    }
+    var container = document.getElementById('dhtmlx-gantt-chart');
+    if (!container) {
+        return {};
+    }
+    var raw = container.getAttribute('data-i18n') || '';
+    if (!raw) {
+        return {};
+    }
+    try {
+        ganttI18nCache = JSON.parse(raw) || {};
+    } catch (err) {
+        ganttI18nCache = {};
+    }
+    return ganttI18nCache;
+}
+
 // Helper to get user label by ID from projectUsers
 function getUserLabelById(userId) {
-    var defaultLabel = 'Unassigned';
+    var defaultLabel = getGanttI18n().unassigned || '';
     var id = parseInt(userId, 10) || 0;
     if (id === 0) {
         return defaultLabel;
@@ -460,15 +481,16 @@ function beginInlineSprintCreation() {
         snapshot.type = 'task';
     }
 
+    var i18n = getGanttI18n();
     var sprintData = {
-        text: 'New Sprint',
+        text: i18n.new_sprint || '',
         task_type: 'sprint',
         type: 'project',
         color: '#9b59b6',
         owner_id: 0,
         category_id: 0,
         child_tasks: [],
-        assignee: 'Unassigned'
+        assignee: i18n.unassigned || ''
     };
 
     // Set flag to prevent onAfterLightbox from finalizing during transition
@@ -641,9 +663,10 @@ function updateSprintListFromTasks(tasks) {
 }
 
 function getSprintOptionsForSelect() {
+    var i18n = getGanttI18n();
     var options = [{
         key: 0,
-        label: 'No Sprint'
+        label: i18n.no_sprint || ''
     }];
     (window.projectSprints || []).forEach(function(item) {
         options.push({
@@ -714,8 +737,10 @@ function buildSprintCreationUrl() {
 window.workloadStatusMap = {};
 
 // Fetch project members (users and groups) for assignment dropdowns
-function fetchProjectMembers(projectId) {
-    var url = '?controller=TaskGanttController&action=getProjectMembers&plugin=DhtmlGantt&project_id=' + projectId;
+function fetchProjectMembers(url) {
+    if (!url) {
+        return;
+    }
     
     fetch(url, {
         method: 'GET',
@@ -857,9 +882,9 @@ document.addEventListener('DOMContentLoaded', function() {
     };
     
     // Fetch project members (users and groups) for assignment dropdowns
-    var projectId = container.getAttribute('data-project-id');
-    if (projectId) {
-        fetchProjectMembers(projectId);
+    var projectMembersUrl = container.getAttribute('data-project-members-url');
+    if (projectMembersUrl) {
+        fetchProjectMembers(projectMembersUrl);
     }
     
     // Setup event handlers
@@ -915,6 +940,8 @@ function initDhtmlxGantt() {
     // Enable drag for links
     gantt.config.drag_links = true;
     gantt.config.show_links = true;
+    // Remove corner nodes so link segments meet directly.
+    gantt.config.link_radius = 0;
     
     // Configure link types
     gantt.config.types = {
@@ -992,7 +1019,8 @@ function initDhtmlxGantt() {
     // Update tooltip to show category and assignee information
     // (originally lived in Assets/gantt.js as a separate extension)
     gantt.templates.tooltip_text = function(start, end, task) {
-        var assigneeLabel = task.assignee || 'Unassigned';
+        var i18n = getGanttI18n();
+        var assigneeLabel = task.assignee || i18n.unassigned || '';
         var categoryLabel = task.group || 'No Category';  // task.group contains category name
         var html = "";
         
@@ -1121,7 +1149,8 @@ gantt.attachEvent("onBeforeLightbox", function(id) {
     }
     
     // Ensure assignee label is populated
-    if (!task.assignee || task.assignee === '' || task.assignee === 'Unassigned') {
+    var i18n = getGanttI18n();
+    if (!task.assignee || task.assignee === '' || task.assignee === (i18n.unassigned || '')) {
         task.assignee = getUserLabelById(task.owner_id);
     }
     
@@ -1918,11 +1947,12 @@ gantt.form_blocks["template"] = {
                     
                     option.className = 'sprint-task-option';
                     option.style.cssText = 'padding: 8px 12px; cursor: pointer; border-bottom: 1px solid ' + borderColor + '; color: ' + textColor + ';';
-                    option.textContent = t.text + ' (' + (t.assignee || 'Unassigned') + ')';
+                    var i18n = getGanttI18n();
+                    option.textContent = t.text + ' (' + (t.assignee || i18n.unassigned || '') + ')';
                     option.dataset.taskId = t.id;
                     var numericId = parseInt(t.id);
                     option.dataset.taskText = t.text.toLowerCase();
-                    option.dataset.taskAssignee = (t.assignee || 'unassigned').toLowerCase();
+                    option.dataset.taskAssignee = (t.assignee || i18n.unassigned || '').toLowerCase();
                     option.dataset.taskGroup = (t.group || 'uncategorized').toLowerCase(); // ✅ Add category for search
                     
                     if (selectedTasks.includes(numericId)) {
@@ -2081,8 +2111,9 @@ gantt.form_blocks["template"] = {
         var taskId = task.id;
         
         // Build the Kanboard task view URL
-        var taskUrl = window.location.origin + window.location.pathname.replace(/\/[^\/]*\/[^\/]*$/, '') + 
-                      '?controller=TaskViewController&action=show&task_id=' + taskId + '&project_id=' + projectId;
+        var container = document.getElementById('dhtmlx-gantt-chart');
+        var taskUrlTemplate = container ? container.getAttribute('data-task-view-url-template') : '';
+        var taskUrl = taskUrlTemplate ? taskUrlTemplate.replace('__TASK_ID__', taskId) : '';
         
         // Create button element using DOM (CSP-compliant - no inline onclick)
         var button = document.createElement('button');
@@ -2136,7 +2167,7 @@ gantt.form_blocks["template"] = {
                 
                 // Check if dark mode is active
                 var isDarkMode = document.body.classList.contains('gantt-dark-mode');
-                var arrowColor = isDarkMode ? '#ffffff' : '#4a8f43';
+                var arrowColor = isDarkMode ? '#4a8f43' : '#4a8f43';
                 
                 // Force triangle styling with !important to override CSS rules
                 arrow.style.setProperty('width', '0', 'important');
@@ -2145,39 +2176,67 @@ gantt.form_blocks["template"] = {
                 arrow.style.setProperty('line-height', '0', 'important');
                 arrow.style.setProperty('background', 'transparent', 'important');
                 arrow.style.setProperty('background-color', 'transparent', 'important');
+                arrow.style.setProperty('background-image', 'none', 'important');
                 arrow.style.setProperty('color', 'transparent', 'important');
+                arrow.style.setProperty('outline', 'none', 'important');
+                arrow.style.setProperty('box-shadow', 'none', 'important');
+                arrow.style.setProperty('filter', 'none', 'important');
+                arrow.style.setProperty('border-image', 'none', 'important');
                 arrow.style.setProperty('border-style', 'solid', 'important');
+                arrow.style.setProperty('border-top-color', 'transparent', 'important');
+                arrow.style.setProperty('border-right-color', 'transparent', 'important');
+                arrow.style.setProperty('border-bottom-color', 'transparent', 'important');
+                arrow.style.setProperty('border-left-color', 'transparent', 'important');
                 
                 // Determine arrow direction and apply correct border with !important
                 if (arrow.classList.contains('gantt_link_arrow_right')) {
                     arrow.style.setProperty('border-width', '7px 0 7px 10px', 'important');
-                    arrow.style.setProperty('border-color', 'transparent transparent transparent ' + arrowColor, 'important');
+                    arrow.style.setProperty('border-left-color', arrowColor, 'important');
                 } else if (arrow.classList.contains('gantt_link_arrow_left')) {
                     arrow.style.setProperty('border-width', '7px 10px 7px 0', 'important');
-                    arrow.style.setProperty('border-color', 'transparent ' + arrowColor + ' transparent transparent', 'important');
+                    arrow.style.setProperty('border-right-color', arrowColor, 'important');
                 } else if (arrow.classList.contains('gantt_link_arrow_down')) {
                     arrow.style.setProperty('border-width', '10px 7px 0 7px', 'important');
-                    arrow.style.setProperty('border-color', arrowColor + ' transparent transparent transparent', 'important');
+                    arrow.style.setProperty('border-top-color', arrowColor, 'important');
                 } else if (arrow.classList.contains('gantt_link_arrow_up')) {
                     arrow.style.setProperty('border-width', '0 7px 10px 7px', 'important');
-                    arrow.style.setProperty('border-color', 'transparent transparent ' + arrowColor + ' transparent', 'important');
+                    arrow.style.setProperty('border-bottom-color', arrowColor, 'important');
                 } else {
                     // Default to right arrow
                     arrow.style.setProperty('border-width', '7px 0 7px 10px', 'important');
-                    arrow.style.setProperty('border-color', 'transparent transparent transparent ' + arrowColor, 'important');
+                    arrow.style.setProperty('border-left-color', arrowColor, 'important');
                 }
             });
         }
 
+        // Align link segments to whole pixels to reduce jagged 90-degree joins.
+        function snapLinkLines() {
+            document.querySelectorAll('.gantt_line_wrapper div, .gantt_link_corner').forEach(function(node) {
+                ['left', 'top', 'width', 'height'].forEach(function(prop) {
+                    var value = node.style[prop];
+                    if (value && value.indexOf('px') !== -1) {
+                        var numeric = parseFloat(value);
+                        if (!isNaN(numeric)) {
+                            node.style[prop] = Math.round(numeric) + 'px';
+                        }
+                    }
+                });
+                node.style.setProperty('transform', 'translateZ(0)', 'important');
+            });
+        }
+
         // Run on initial load
-        setTimeout(fixArrowHeads, 100);
+        setTimeout(function() {
+            fixArrowHeads();
+            snapLinkLines();
+        }, 100);
         
         // Run after any chart updates
-        gantt.attachEvent("onAfterLinkAdd", fixArrowHeads);
-        gantt.attachEvent("onAfterLinkUpdate", fixArrowHeads);
-        gantt.attachEvent("onAfterLinkDelete", fixArrowHeads);
-        gantt.attachEvent("onDataRender", fixArrowHeads);
-        gantt.attachEvent("onGanttRender", fixArrowHeads); // Also run after full render
+        gantt.attachEvent("onAfterLinkAdd", function() { fixArrowHeads(); snapLinkLines(); });
+        gantt.attachEvent("onAfterLinkUpdate", function() { fixArrowHeads(); snapLinkLines(); });
+        gantt.attachEvent("onAfterLinkDelete", function() { fixArrowHeads(); snapLinkLines(); });
+        gantt.attachEvent("onDataRender", function() { fixArrowHeads(); snapLinkLines(); });
+        gantt.attachEvent("onGanttRender", function() { fixArrowHeads(); snapLinkLines(); }); // Also run after full render
         
         // ✅ Use MutationObserver to catch any arrow DOM changes
         var observer = new MutationObserver(function(mutations) {
@@ -2192,7 +2251,10 @@ gantt.form_blocks["template"] = {
                 }
             });
             if (hasArrowChanges) {
-                setTimeout(fixArrowHeads, 50);
+                setTimeout(function() {
+                    fixArrowHeads();
+                    snapLinkLines();
+                }, 50);
             }
         });
         
@@ -2500,8 +2562,9 @@ function handleCreateSprintShortcut() {
         if (params.get('create_sprint') === '1') {
             window.__sprintShortcutMode = true;
             setTimeout(function() {
+                var i18n = getGanttI18n();
                 var initialData = {
-                    text: 'New Sprint',
+                    text: i18n.new_sprint || '',
                     task_type: 'sprint',
                     type: 'project',
                     color: '#9b59b6',
@@ -2534,7 +2597,8 @@ function calculateWorkloadStatus(tasks) {
     
     tasks.forEach(function(task) {
         var ownerId = task.owner_id || 0;
-        var assignee = task.assignee || 'Unassigned';
+        var i18n = getGanttI18n();
+        var assignee = task.assignee || i18n.unassigned || '';
         
         if (!workloadMap[ownerId]) {
             workloadMap[ownerId] = {
@@ -3530,7 +3594,7 @@ function setupGanttEventHandlers() {
             var linkIdForServer = parseInt(databaseId, 10);
             
             // Check if this looks like a DHTMLX internal ID (very large number)
-            if (isNaN(linkIdForServer) || linkIdForServer <= 0 || linkIdForServer > 1000000) {
+            if (isNaN(linkIdForServer) || linkIdForServer <= 0) {
                 return; // Don't send request for internal IDs or invalid IDs
             }
             
@@ -4030,11 +4094,12 @@ function groupByAssignee() {
     var tasks = gantt.getTaskByTime();
     var groups = {};
     var groupedData = [];
-    var groupIdCounter = 10000; // Start group IDs at a high number to avoid conflicts
+    var i18n = getGanttI18n();
+    var groupIdCounter = gantt.uid();
     
     // Group tasks by assignee
     tasks.forEach(function(task) {
-        var assignee = task.assignee || 'Unassigned';
+        var assignee = task.assignee || i18n.unassigned || '';
         if (!groups[assignee]) {
             groups[assignee] = {
                 id: groupIdCounter++,
@@ -4121,7 +4186,7 @@ function groupByUserGroup() {
     var tasks = gantt.getTaskByTime();
     var groups = {};
     var groupedData = [];
-    var groupIdCounter = 10000; // Start group IDs at a high number to avoid conflicts
+    var groupIdCounter = gantt.uid();
     
     // Group tasks by user group
     tasks.forEach(function(task) {
@@ -4289,10 +4354,11 @@ function groupBySprint() {
     
     // Add orphan tasks under "No Sprint" group if there are any
     if (orphanTasks.length > 0) {
-        var noSprintGroupId = 99999;
+        var i18n = getGanttI18n();
+        var noSprintGroupId = gantt.uid();
         groupedData.push({
             id: noSprintGroupId,
-            text: 'No Sprint (' + orphanTasks.length + ' tasks)',
+            text: (i18n.no_sprint || '') + ' (' + orphanTasks.length + ' tasks)',
             start_date: gantt.date.date_to_str(gantt.config.date_format)(orphanTasks[0].start_date),
             duration: 1,
             progress: 0,

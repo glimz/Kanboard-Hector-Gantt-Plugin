@@ -1,8 +1,9 @@
+<?php $pluginId = basename(dirname(__DIR__, 2)); ?>
 <div class="page-header">
     <h2><?= t('Hector Gantt Settings') ?></h2>
 </div>
 
-<form method="post" action="<?= $this->url->href('ConfigController', 'save', array('plugin' => 'DhtmlGantt')) ?>" autocomplete="off">
+<form method="post" action="<?= $this->url->href('ConfigController', 'save', array('plugin' => $pluginId)) ?>" autocomplete="off">
     <?= $this->form->csrf() ?>
 
     <fieldset>
@@ -25,6 +26,18 @@
             ), $values, array(), array('id' => 'dhtmlgantt_default_view')) ?>
         </div>
 
+        <div class="form-group">
+            <label for="dhtmlgantt_default_search"><?= t('Default search query') ?></label>
+            <?= $this->form->text('dhtmlgantt_default_search', $values, array(), array('id' => 'dhtmlgantt_default_search')) ?>
+            <p class="form-help"><?= t('Optional. Leave blank to use Kanboard defaults.') ?></p>
+        </div>
+
+        <div class="form-group">
+            <label for="dhtmlgantt_excluded_columns"><?= t('Exclude columns by name') ?></label>
+            <?= $this->form->text('dhtmlgantt_excluded_columns', $values, array(), array('id' => 'dhtmlgantt_excluded_columns')) ?>
+            <p class="form-help"><?= t('Comma-separated column names to hide in the Gantt view.') ?></p>
+        </div>
+
     </fieldset>
 
     <fieldset>
@@ -45,6 +58,26 @@
                 'local' => t('Local Files'),
                 'cdn' => t('CDN (requires internet)'),
             ), $values, array(), array('id' => 'dhtmlgantt_cdn_mode')) ?>
+        </div>
+
+        <div class="form-group">
+            <label for="dhtmlgantt_link_blocks_id"><?= t('Dependency link ID (blocks)') ?></label>
+            <?= $this->form->text('dhtmlgantt_link_blocks_id', $values, array(), array('id' => 'dhtmlgantt_link_blocks_id')) ?>
+        </div>
+
+        <div class="form-group">
+            <label for="dhtmlgantt_link_blocked_by_id"><?= t('Dependency link ID (is blocked by)') ?></label>
+            <?= $this->form->text('dhtmlgantt_link_blocked_by_id', $values, array(), array('id' => 'dhtmlgantt_link_blocked_by_id')) ?>
+        </div>
+
+        <div class="form-group">
+            <label for="dhtmlgantt_link_parent_id"><?= t('Hierarchy link ID (is a parent of)') ?></label>
+            <?= $this->form->text('dhtmlgantt_link_parent_id', $values, array(), array('id' => 'dhtmlgantt_link_parent_id')) ?>
+        </div>
+
+        <div class="form-group">
+            <label for="dhtmlgantt_link_child_id"><?= t('Hierarchy link ID (is a child of)') ?></label>
+            <?= $this->form->text('dhtmlgantt_link_child_id', $values, array(), array('id' => 'dhtmlgantt_link_child_id')) ?>
         </div>
     </fieldset>
 

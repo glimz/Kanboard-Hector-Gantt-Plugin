@@ -1,3 +1,4 @@
+<?php $pluginId = basename(dirname(__DIR__, 2)); ?>
 <div class="page-header">
     <h2><?= t('Hector Gantt chart for "%s"', $project['name']) ?></h2>
     <ul>
@@ -52,7 +53,7 @@
       ["project_id" => $project["id"]],
       false,
       "",
-      "DhtmlGantt"
+      $pluginId
   ) ?>';
 
   let ganttInitialized = false;

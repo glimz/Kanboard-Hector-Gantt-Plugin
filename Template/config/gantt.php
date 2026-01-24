@@ -95,14 +95,7 @@
     <ul>
         <li><strong><?= t('Plugin Version') ?>:</strong> 1.0.0</li>
         <li><strong><?= t('Hector Gantt Library') ?>:</strong> 
-            <span id="dhtmlx-version">
-                <script>
-                document.addEventListener('DOMContentLoaded', function() {
-                    document.getElementById('dhtmlx-version').textContent = 
-                        typeof gantt !== 'undefined' ? (gantt.version || 'Loaded') : 'Not Loaded';
-                });
-                </script>
-            </span>
+            <span id="dhtmlx-version"></span>
         </li>
         <li><strong><?= t('License Mode') ?>:</strong> <?= isset($values['dhtmlgantt_license_type']) ? ($values['dhtmlgantt_license_type'] === 'commercial' ? t('Commercial') : t('GPL 2.0')) : t('Not Configured') ?></li>
     </ul>

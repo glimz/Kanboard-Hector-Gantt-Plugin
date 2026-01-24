@@ -792,6 +792,17 @@ function updateLightboxAssignmentOptions() {
     
 }
 
+function applyLegendCategoryColors() {
+    var swatches = document.querySelectorAll('.dhtmlx-legend-color[data-color]');
+    for (var i = 0; i < swatches.length; i++) {
+        var swatch = swatches[i];
+        var color = swatch.getAttribute('data-color');
+        if (color) {
+            swatch.style.backgroundColor = color;
+        }
+    }
+}
+
 document.addEventListener('DOMContentLoaded', function() {
     
     // Get the container element
@@ -801,6 +812,7 @@ document.addEventListener('DOMContentLoaded', function() {
         console.debug('Gantt container not found - skipping initialization (not on Gantt page)');
         return;
     }
+    applyLegendCategoryColors();
     // --- Group-by dropdown: navigate with &group_by=<value> (CSP-safe) ---
     if (!window.__groupByBound) {
         window.__groupByBound = true;
@@ -848,7 +860,7 @@ document.addEventListener('DOMContentLoaded', function() {
     //     loadGanttData({data: [], links: []});
     // }
 
-    // Load task data from window.taskData (set by inline script in template)
+    // Load task data from the data-tasks attribute.
 
     
     try {
@@ -3958,14 +3970,13 @@ function fallbackRefresh() {
         // Toggle dropdown visibility
         settingsBtn.addEventListener('click', function(e) {
             e.stopPropagation();
-            var isVisible = settingsMenu.style.display === 'block';
-            settingsMenu.style.display = isVisible ? 'none' : 'block';
+            settingsMenu.classList.toggle('is-open');
         });
         
         // Close dropdown when clicking outside
         document.addEventListener('click', function(e) {
             if (!settingsBtn.contains(e.target) && !settingsMenu.contains(e.target)) {
-                settingsMenu.style.display = 'none';
+                settingsMenu.classList.remove('is-open');
             }
         });
         

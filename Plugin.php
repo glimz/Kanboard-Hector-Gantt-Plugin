@@ -80,8 +80,10 @@ class Plugin extends Base
         // KB_CSP_And_Assets:
         //   1) DHTMLX vendor library + CSS (dhtmlxgantt.js, dhtmlxgantt.css)
         //   2) Our main JS integration (dhtmlx-init.js)
-        //   3) Our theme CSS (gantt-theme.css)
-        //   4) Final overrides CSS (gantt-overrides.css) — MUST load last
+        //   3) Page-level JS (gantt-project.js, gantt-config.js)
+        //   4) Our theme CSS (gantt-theme.css)
+        //   5) UI layout CSS (gantt-ui.css)
+        //   6) Final overrides CSS (gantt-overrides.css) - MUST load last
         //
         // 1) DHTMLX library first (vendor JS/CSS - do not modify)
         $this->hook->on('template:layout:js',  array('template' => 'plugins/'.$pluginId.'/Assets/dhtmlxgantt.js'));
@@ -90,10 +92,17 @@ class Plugin extends Base
         // 2) Our main integration and behavior (config + all custom logic)
         $this->hook->on('template:layout:js',  array('template' => 'plugins/'.$pluginId.'/Assets/dhtmlx-init.js'));
 
-        // 3) Kanboard-specific theme styling (lightbox, workload, dark mode base)
+        // 3) Page-level JS for config/project screens
+        $this->hook->on('template:layout:js',  array('template' => 'plugins/'.$pluginId.'/Assets/gantt-project.js'));
+        $this->hook->on('template:layout:js',  array('template' => 'plugins/'.$pluginId.'/Assets/gantt-config.js'));
+
+        // 4) Kanboard-specific theme styling (lightbox, workload, dark mode base)
         $this->hook->on('template:layout:css', array('template' => 'plugins/'.$pluginId.'/Assets/gantt-theme.css'));
 
-        // 4) Final overrides / CSP fixes (icon replacements, arrow heads, must load last)
+        // 5) UI layout and non-vendor styling for plugin screens
+        $this->hook->on('template:layout:css', array('template' => 'plugins/'.$pluginId.'/Assets/gantt-ui.css'));
+
+        // 6) Final overrides / CSP fixes (icon replacements, arrow heads, must load last)
         $this->hook->on('template:layout:css', array('template' => 'plugins/'.$pluginId.'/Assets/gantt-overrides.css'));
 
         //

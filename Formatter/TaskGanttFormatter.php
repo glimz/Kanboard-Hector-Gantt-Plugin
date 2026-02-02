@@ -79,6 +79,10 @@ class TaskGanttFormatter extends BaseFormatter implements FormatterInterface
         $excludedColumns = $this->getExcludedColumns();
 
         foreach ($this->query->findAll() as $task) {
+            $taskId = isset($task['id']) ? (int) $task['id'] : 0;
+            if ($taskId <= 0) {
+                continue;
+            }
 
             if (!empty($excludedColumns) && isset($task['column_name'])) {
                 $columnName = strtolower((string) $task['column_name']);
@@ -94,13 +98,13 @@ class TaskGanttFormatter extends BaseFormatter implements FormatterInterface
 
             $formattedTask = $this->formatTask($task);
             
-            if (!in_array($formattedTask['id'], self::$ids)) {
+            if (!in_array($formattedTask['id'], self::$ids, true)) {
                 $tasks[] = $formattedTask;
                 self::$ids[] = $formattedTask['id'];
             }
 
             // Handle subtasks
-            $subTasks = $this->subtaskModel->getAll($task['id']);
+            $subTasks = $this->subtaskModel->getAll($taskId);
             if (!empty($subTasks)) {
                 $subtaskData = $this->formatSubTasks($subTasks, $task);
                 $tasks = array_merge($tasks, $subtaskData);
@@ -191,15 +195,22 @@ class TaskGanttFormatter extends BaseFormatter implements FormatterInterface
      */
     private function formatTask(array $task)
     {
-        if (!isset($this->columns[$task['project_id']])) {
-            $this->columns[$task['project_id']] = $this->columnModel->getList($task['project_id']);
+        $taskId = isset($task['id']) ? (int) $task['id'] : 0;
+        $projectId = isset($task['project_id']) ? (int) $task['project_id'] : 0;
+        if ($projectId > 0 && !isset($this->columns[$projectId])) {
+            $this->columns[$projectId] = $this->columnModel->getList($projectId);
         }
 
-        $start = $task['date_started'] ?: time();
-        $end = $task['date_due'] ?: ($start + 24 * 60 * 60); // Default to 1 day duration
+        $start = !empty($task['date_started']) ? (int) $task['date_started'] : time();
+        $end = !empty($task['date_due']) ? (int) $task['date_due'] : ($start + 24 * 60 * 60); // Default to 1 day duration
+        $title = isset($task['title']) && $task['title'] !== '' ? $task['title'] : t('Untitled');
+        $priority = isset($task['priority']) ? (int) $task['priority'] : 0;
+        $ownerId = isset($task['owner_id']) ? (int) $task['owner_id'] : 0;
+        $categoryId = isset($task['category_id']) ? (int) $task['category_id'] : 0;
+        $columnName = $task['column_name'] ?? '';
 
          // Check if task is a milestone
-        $metadata = $this->taskMetadataModel->getAll($task['id']);
+        $metadata = $taskId > 0 ? $this->taskMetadataModel->getAll($taskId) : array();
         $isMilestone = !empty($metadata['is_milestone']) && $metadata['is_milestone'] === '1';
 
         // Determine task type correctly
@@ -208,7 +219,7 @@ class TaskGanttFormatter extends BaseFormatter implements FormatterInterface
             : 'task';
 
         // Resolve sprint children
-        $resolvedChildIds = $this->getChildrenIds((int) $task['id']);
+        $resolvedChildIds = $taskId > 0 ? $this->getChildrenIds($taskId) : array();
         if ($taskType === 'sprint') {
             $childTaskIds = $resolvedChildIds;
         } else {
@@ -226,22 +237,22 @@ class TaskGanttFormatter extends BaseFormatter implements FormatterInterface
 
         // Prepare assignee & group fields
         $assignee = t('Unassigned');
-        if (!empty($task['owner_id'])) {
-            $owner = $this->userModel->getById($task['owner_id']);
+        if ($ownerId > 0) {
+            $owner = $this->userModel->getById($ownerId);
             if ($owner) {
-                $assignee = !empty($owner['username']) ? $owner['username'] : $owner['name'];
+                $assignee = !empty($owner['username']) ? $owner['username'] : ($owner['name'] ?? $assignee);
             }
         }
 
         $categoryName = t('Uncategorized');
-        if (!empty($task['category_id'])) {
-            $category = $this->categoryModel->getById($task['category_id']);
+        if ($categoryId > 0) {
+            $category = $this->categoryModel->getById($categoryId);
             if ($category && !empty($category['name'])) {
                 $categoryName = $category['name'];
             }
         }
 
-        $parentTaskId = (int) ($this->resolveParentId((int)$task['id']) ?? 0);
+        $parentTaskId = $taskId > 0 ? (int) ($this->resolveParentId($taskId) ?? 0) : 0;
         $sprintId = isset($metadata['sprint_id']) ? (int) $metadata['sprint_id'] : 0;
         if ($sprintId === 0 && $parentTaskId > 0) {
             $parentMeta = $this->taskMetadataModel->getAll($parentTaskId);
@@ -252,15 +263,15 @@ class TaskGanttFormatter extends BaseFormatter implements FormatterInterface
 
         
         return array(
-            'id' => $task['id'],
-            'text' => $task['title'],
+            'id' => $taskId,
+            'text' => $title,
             'start_date' => date('Y-m-d H:i', $start),
             'end_date' => date('Y-m-d H:i', $end),
             'duration' => $this->calculateDuration($start, $end),
-            'progress' => $this->calculateProgress($task),
-            'priority' => $this->mapPriority($task['priority']),
+            'progress' => $progress,
+            'priority' => $this->mapPriority($priority),
             'color' => $color,
-            'owner_id' => $task['owner_id'],
+            'owner_id' => $ownerId,
             'task_type' => $taskType,
             'child_tasks' => $childTaskIds,
             'sprint_id' => $sprintId,
@@ -275,11 +286,11 @@ class TaskGanttFormatter extends BaseFormatter implements FormatterInterface
             // Sprint commonly comes from metadata:
             'sprint' => isset($metadata['sprint']) && $metadata['sprint'] !== '' ? $metadata['sprint'] : t('No Sprint'),
         
-            'column_title' => $task['column_name'],
-            'category_id' => $task['category_id'],
+            'column_title' => $columnName,
+            'category_id' => $categoryId,
             'link' => $this->helper->url->href('TaskViewController', 'show', array(
-                'project_id' => $task['project_id'], 
-                'task_id' => $task['id']
+                'project_id' => $projectId, 
+                'task_id' => $taskId
             )),
             'readonly' => $this->isReadonly($task),
             'type' => $taskType === 'sprint' ? 'project' : 'task',
@@ -304,37 +315,42 @@ class TaskGanttFormatter extends BaseFormatter implements FormatterInterface
         $formattedSubTasks = array();
 
         foreach ($subTasks as $subTask) {
+            $subTaskId = isset($subTask['id']) ? (int) $subTask['id'] : 0;
+            if ($subTaskId <= 0) {
+                continue;
+            }
             // ✅ Skip completed subtasks (status == 2 means Done)
             if (isset($subTask['status']) && $subTask['status'] == 2) {
                 continue;
             }
 
             // Kanboard subtasks don't have due_date, use current time as fallback
+            $status = isset($subTask['status']) ? (int) $subTask['status'] : 0;
             $due_date = isset($subTask['due_date']) ? $subTask['due_date'] : null;
             $start = $due_date ? $due_date - (3 * 24 * 60 * 60) : time();
             $end = $due_date ?: (time() + 24 * 60 * 60); // Default to 1 day duration
 
-            $progress = $this->getSubtaskProgress($subTask);
+            $progress = $this->getSubtaskProgress(array('status' => $status));
 
-            if (!in_array('subtask_' . $subTask['id'], self::$ids)) {
+            if (!in_array('subtask_' . $subTaskId, self::$ids, true)) {
                 $formattedSubTasks[] = array(
-                    'id' => 'subtask_' . $subTask['id'],
-                    'text' => $subTask['title'],
+                    'id' => 'subtask_' . $subTaskId,
+                    'text' => isset($subTask['title']) && $subTask['title'] !== '' ? $subTask['title'] : t('Untitled'),
                     'start_date' => date('Y-m-d H:i', $start),
                     'end_date' => date('Y-m-d H:i', $end),
                     'duration' => $this->calculateDuration($start, $end),
                     'progress' => $progress / 100,
-                    'parent' => $parentTask['id'],
+                    'parent' => $parentTask['id'] ?? 0,
                     'type' => 'task',
                     'color' => $this->getSubtaskColor($subTask),
                     'readonly' => $this->isSubtaskReadonly($subTask),
                     'link' => $this->helper->url->href('TaskViewController', 'show', array(
-                        'project_id' => $parentTask['project_id'], 
-                        'task_id' => $parentTask['id']
+                        'project_id' => $parentTask['project_id'] ?? 0, 
+                        'task_id' => $parentTask['id'] ?? 0
                     )),
                 );
 
-                self::$ids[] = 'subtask_' . $subTask['id'];
+                self::$ids[] = 'subtask_' . $subTaskId;
             }
         }
 
@@ -364,11 +380,12 @@ class TaskGanttFormatter extends BaseFormatter implements FormatterInterface
      */
     private function calculateProgress(array $task)
     {
-        if (!isset($this->columns[$task['project_id']])) {
+        $projectId = isset($task['project_id']) ? (int) $task['project_id'] : 0;
+        if ($projectId <= 0 || !isset($this->columns[$projectId])) {
             return 0;
         }
 
-        return $this->taskModel->getProgress($task, $this->columns[$task['project_id']]) / 100;
+        return $this->taskModel->getProgress($task, $this->columns[$projectId]) / 100;
     }
 
     /**
@@ -380,7 +397,8 @@ class TaskGanttFormatter extends BaseFormatter implements FormatterInterface
      */
     private function getSubtaskProgress(array $subtask)
     {
-        switch ($subtask['status']) {
+        $status = isset($subtask['status']) ? (int) $subtask['status'] : 0;
+        switch ($status) {
             case 0: return 0;   // Todo
             case 1: return 50;  // In progress
             case 2: return 100; // Done
@@ -437,7 +455,8 @@ class TaskGanttFormatter extends BaseFormatter implements FormatterInterface
      */
     private function getSubtaskColor(array $subtask)
     {
-        switch ($subtask['status']) {
+        $status = isset($subtask['status']) ? (int) $subtask['status'] : 0;
+        switch ($status) {
             case 0: return '#bdc3c7'; // Todo - light gray
             case 1: return '#f39c12'; // In progress - orange
             case 2: return '#2ecc71'; // Done - green
@@ -454,7 +473,7 @@ class TaskGanttFormatter extends BaseFormatter implements FormatterInterface
      */
     private function isReadonly(array $task)
     {
-        return $task['is_active'] == 0;
+        return isset($task['is_active']) && $task['is_active'] == 0;
     }
 
     /**
@@ -466,7 +485,7 @@ class TaskGanttFormatter extends BaseFormatter implements FormatterInterface
      */
     private function isSubtaskReadonly(array $subtask)
     {
-        return $subtask['status'] == 2; // Done
+        return isset($subtask['status']) && $subtask['status'] == 2; // Done
     }
 
     private function getExcludedColumns(): array
@@ -813,6 +832,9 @@ class TaskGanttFormatter extends BaseFormatter implements FormatterInterface
      */
     private function getStoredProgress(array $task)
     {
+        if (!isset($task['id'])) {
+            return null;
+        }
         $metadata = $this->taskMetadataModel->getAll($task['id']);
         if (isset($metadata['gantt_progress']) && $metadata['gantt_progress'] !== '') {
             // Convert 0-100 to 0-1 range for DHTMLX Gantt
@@ -836,7 +858,10 @@ class TaskGanttFormatter extends BaseFormatter implements FormatterInterface
             $category = $this->categoryModel->getById($task['category_id']);
             if ($category && !empty($category['color_id'])) {
                 // Get the actual color assigned to this category in Kanboard
-                return $this->colorModel->getColorProperties($category['color_id'])['background'];
+                $color = $this->colorModel->getColorProperties($category['color_id']);
+                if (isset($color['background']) && $color['background'] !== '') {
+                    return $color['background'];
+                }
             }
         }
         

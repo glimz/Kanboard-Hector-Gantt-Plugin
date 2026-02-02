@@ -29,9 +29,17 @@
 
             fetch(dataUrl, { credentials: 'same-origin' })
                 .then(function (response) {
+                    if (!response.ok) {
+                        throw new Error('HTTP ' + response.status);
+                    }
                     return response.json();
                 })
                 .then(function (json) {
+                    if (!json || !Array.isArray(json.data)) {
+                        json = { data: [], links: [] };
+                    } else if (!Array.isArray(json.links)) {
+                        json.links = [];
+                    }
                     gantt.clearAll();
                     gantt.parse(json);
                 })

@@ -156,12 +156,15 @@ class TaskGanttController extends BaseController
     public function save()
     {
         $this->getProject();
-        $changes = $this->request->getJson();
+        $changes = $this->request->getJson() ?: array();
         $values = [];
         
         // Debug logging
 
-        $task_id = (int) $changes['id'];
+        $task_id = isset($changes['id']) ? (int) $changes['id'] : 0;
+        if ($task_id <= 0) {
+            return $this->response->json(array('result' => 'error', 'message' => 'Missing task id'), 400);
+        }
         $values['id'] = $task_id;
 
         // Load current metadata to determine stored task type, etc.
@@ -310,7 +313,7 @@ class TaskGanttController extends BaseController
     public function create()
     {
         $project = $this->getProject();
-        $data = $this->request->getJson();
+        $data = $this->request->getJson() ?: array();
         
         // Debug logging
 

@@ -752,14 +752,20 @@ function fetchProjectMembers(url) {
         return response.text(); // Get text first to debug
     })
     .then(function(text) {
-        var data = JSON.parse(text);
+        var data = null;
+        try {
+            data = JSON.parse(text);
+        } catch (err) {
+            console.error('Failed to parse project members JSON:', err);
+            return;
+        }
         if (data.result === 'ok') {
-            window.projectUsers = data.users;
-            window.projectCategories = data.groups;  // Backend returns categories in 'groups' key
+            window.projectUsers = Array.isArray(data.users) ? data.users : [];
+            window.projectCategories = Array.isArray(data.groups) ? data.groups : [];  // Backend returns categories in 'groups' key
             
             // Build group member map for cascading dropdowns (keep for backward compatibility)
             window.groupMemberMap = {};
-            if (data.groups) {
+            if (Array.isArray(data.groups)) {
                 data.groups.forEach(function(group) {
                     window.groupMemberMap[group.key] = group.members || [];
                 });
@@ -778,6 +784,9 @@ function fetchProjectMembers(url) {
 
 // Update lightbox dropdown options with fetched users and groups
 function updateLightboxAssignmentOptions() {
+    if (!gantt || !gantt.config || !gantt.config.lightbox || !gantt.config.lightbox.sections) {
+        return;
+    }
     var sections = gantt.config.lightbox.sections;
     
     for (var i = 0; i < sections.length; i++) {
@@ -843,7 +852,7 @@ document.addEventListener('DOMContentLoaded', function() {
     
     // Load task data from data attribute
     var taskDataString = container.getAttribute('data-tasks');
-    // var taskData = null;
+    var taskData = null;
     
     // try {
     //     if (taskDataString) {
@@ -2530,25 +2539,19 @@ function moveSuccessorTasks(taskId, timeDiff) {
 }
 
 function loadGanttData(data) {
-    
-    // Handle both old and new data formats
-    var tasks, links, resources;
-    
-    if (data && data.data) {
-        tasks = data.data;
-        links = data.links || [];
-        resources = data.resources || [];
+    var normalized = normalizeGanttData(data);
+    var tasks = normalized.data;
+    var links = normalized.links;
+    var resources = normalized.resources;
+
+    try {
         gantt.parse({data: tasks, links: links});
-    } else if (Array.isArray(data)) {
-        tasks = data;
-        links = [];
-        resources = [];
-        gantt.parse({data: tasks, links: []});
-    } else {
+    } catch (err) {
+        console.error('Failed to parse Gantt data:', err);
+        gantt.parse({data: [], links: []});
         tasks = [];
         links = [];
         resources = [];
-        gantt.parse({data: [], links: []});
     }
     
     gantt.eachTask(function (t) {
@@ -2566,6 +2569,101 @@ function loadGanttData(data) {
     setTimeout(function() {
         recalcAllParentDurations();
     }, 100);
+}
+
+function parseDateValue(value) {
+    if (!value) return null;
+    if (value instanceof Date) return value;
+    var date = new Date(value);
+    if (isNaN(date.getTime())) return null;
+    return date;
+}
+
+function formatDateValue(date) {
+    if (!date) {
+        date = new Date();
+    }
+    if (typeof gantt !== 'undefined' && gantt.date && gantt.date.date_to_str && gantt.config) {
+        return gantt.date.date_to_str(gantt.config.date_format)(date);
+    }
+    return date.toISOString().slice(0, 16).replace('T', ' ');
+}
+
+function normalizeTask(task) {
+    if (!task || typeof task !== 'object') return null;
+    if (task.id === undefined || task.id === null || task.id === '') return null;
+
+    var normalized = {};
+    for (var key in task) {
+        if (Object.prototype.hasOwnProperty.call(task, key)) {
+            normalized[key] = task[key];
+        }
+    }
+
+    var i18n = getGanttI18n();
+    var duration = parseInt(task.duration, 10);
+    if (!duration || duration < 1) duration = 1;
+
+    var startDateObj = parseDateValue(task.start_date) || new Date();
+    var endDateObj = parseDateValue(task.end_date);
+    if (!endDateObj) {
+        endDateObj = new Date(startDateObj.getTime() + duration * 86400000);
+    }
+
+    normalized.text = task.text || task.name || '(Untitled)';
+    normalized.start_date = task.start_date ? task.start_date : formatDateValue(startDateObj);
+    normalized.end_date = task.end_date ? task.end_date : formatDateValue(endDateObj);
+    normalized.duration = duration;
+
+    var progress = 0;
+    if (typeof task.progress === 'number') {
+        progress = task.progress;
+    } else if (typeof task.progress === 'string' && task.progress !== '') {
+        var parsedProgress = parseFloat(task.progress);
+        if (!isNaN(parsedProgress)) {
+            progress = parsedProgress;
+        }
+    }
+    normalized.progress = Math.max(0, Math.min(1, progress));
+
+    if (task.parent === undefined || task.parent === null || task.parent === '') {
+        normalized.parent = 0;
+    }
+
+    normalized.task_type = task.task_type || 'task';
+    normalized.type = task.type || (normalized.task_type === 'sprint' ? 'project' : 'task');
+
+    if (!normalized.assignee) normalized.assignee = i18n.unassigned || '';
+    if (!normalized.group) normalized.group = 'Ungrouped';
+    if (!normalized.sprint) normalized.sprint = i18n.no_sprint || '';
+
+    if (normalized.owner_id === undefined || normalized.owner_id === null) normalized.owner_id = 0;
+    if (normalized.category_id === undefined || normalized.category_id === null) normalized.category_id = 0;
+
+    return normalized;
+}
+
+function normalizeGanttData(data) {
+    var normalized = {data: [], links: [], resources: []};
+    if (!data) return normalized;
+
+    if (Array.isArray(data)) {
+        normalized.data = data;
+    } else {
+        normalized.data = Array.isArray(data.data) ? data.data : [];
+        normalized.links = Array.isArray(data.links) ? data.links : [];
+        normalized.resources = Array.isArray(data.resources) ? data.resources : [];
+    }
+
+    normalized.data = normalized.data.map(normalizeTask).filter(Boolean);
+    normalized.links = normalized.links.filter(function(link) {
+        if (!link || typeof link !== 'object') return false;
+        if (link.source === undefined || link.target === undefined) return false;
+        if (link.source === null || link.target === null) return false;
+        return true;
+    });
+
+    return normalized;
 }
 
 function handleCreateSprintShortcut() {

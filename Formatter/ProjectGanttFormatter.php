@@ -36,6 +36,10 @@ class ProjectGanttFormatter extends Base
         $gantt_links = array();
         
         foreach ($tasks as $task) {
+            $taskId = isset($task['id']) ? (int) $task['id'] : 0;
+            if ($taskId <= 0) {
+                continue;
+            }
             $gantt_tasks[] = $this->formatTask($task);
         }
         
@@ -56,46 +60,50 @@ class ProjectGanttFormatter extends Base
      */
     private function formatTask(array $task)
     {
+        $taskId = isset($task['id']) ? (int) $task['id'] : 0;
+        $projectId = isset($task['project_id']) ? (int) $task['project_id'] : 0;
+        $title = isset($task['title']) && $task['title'] !== '' ? $task['title'] : t('Untitled');
         $start_date = !empty($task['date_started']) ? 
-            date('Y-m-d H:i', $task['date_started']) : 
+            date('Y-m-d H:i', (int) $task['date_started']) : 
             date('Y-m-d H:i');
             
         $duration = $this->calculateDuration($task);
         
         // Get assignee name (prefer full name, fallback to username)
         $assignee = '';
-        if (!empty($task['owner_id'])) {
-            $user = $this->userModel->getById($task['owner_id']);
+        $ownerId = isset($task['owner_id']) ? (int) $task['owner_id'] : 0;
+        if ($ownerId > 0) {
+            $user = $this->userModel->getById($ownerId);
             if ($user) {
                 $assignee = !empty($user['name']) ? $user['name'] : ($user['username'] ?? '');
             }
         }
         
         // Check if task is a milestone
-        $metadata = $this->taskMetadataModel->getAll($task['id']);
+        $metadata = $taskId > 0 ? $this->taskMetadataModel->getAll($taskId) : array();
         $isMilestone = !empty($metadata['is_milestone']) && $metadata['is_milestone'] === '1';
         
         // Override color for milestones to green
         $color = $isMilestone ? '#27ae60' : $this->getTaskColor($task);
         
         return array(
-            'id' => $task['id'],
-            'text' => $task['title'],
+            'id' => $taskId,
+            'text' => $title,
             'start_date' => $start_date,
             'duration' => $duration,
             'progress' => $this->calculateProgress($task),
-            'priority' => $this->mapPriority($task['priority']),
+            'priority' => $this->mapPriority($task['priority'] ?? 0),
             'color' => $color,
-            'owner_id' => $task['owner_id'],
+            'owner_id' => $ownerId,
             'assignee' => $assignee,
-            'category_id' => $task['category_id'],
-            'swimlane_id' => $task['swimlane_id'],
-            'column_id' => $task['column_id'],
+            'category_id' => $task['category_id'] ?? 0,
+            'swimlane_id' => $task['swimlane_id'] ?? 0,
+            'column_id' => $task['column_id'] ?? 0,
             'type' => 'task', // Always use 'task' type to show as rectangular bar
             'is_milestone' => $isMilestone,
             'open' => true,
             'readonly' => $this->isReadonly($task),
-            'parent' => (int) ($this->resolveParentId((int)$task['id']) ?? 0),
+            'parent' => $taskId > 0 ? (int) ($this->resolveParentId($taskId) ?? 0) : 0,
         );
     }
 
@@ -135,6 +143,9 @@ class ProjectGanttFormatter extends Base
         }
         
         // Default progress based on column position
+        if (empty($task['project_id'])) {
+            return 0;
+        }
         $columns = $this->columnModel->getList($task['project_id']);
         $column_position = 0;
         $total_columns = count($columns);
@@ -177,12 +188,15 @@ class ProjectGanttFormatter extends Base
         if (!empty($task['category_id'])) {
             $category = $this->categoryModel->getById($task['category_id']);
             if (!empty($category['color_id'])) {
-                return $this->colorModel->getColorProperties($category['color_id'])['background'];
+                $color = $this->colorModel->getColorProperties($category['color_id']);
+                if (isset($color['background']) && $color['background'] !== '') {
+                    return $color['background'];
+                }
             }
         }
         
         // Default colors based on priority
-        switch ($task['priority']) {
+        switch ($task['priority'] ?? 0) {
             case 3: return '#e74c3c'; // High priority - red
             case 2: return '#f39c12'; // Medium priority - orange  
             case 1: return '#3498db'; // Low priority - blue
@@ -199,7 +213,7 @@ class ProjectGanttFormatter extends Base
     private function isReadonly(array $task)
     {
         // Make completed tasks readonly
-        return $task['is_active'] == 0;
+        return isset($task['is_active']) && $task['is_active'] == 0;
     }
 
     private function getLinkIdFromConfig(string $configKey, string $fallbackLabel): int
@@ -304,7 +318,14 @@ class ProjectGanttFormatter extends Base
         $links = array();
         if (empty($tasks)) return $links;
 
-        $taskIds  = array_map(fn($t) => (int)$t['id'], $tasks);
+        $taskIds = array();
+        foreach ($tasks as $t) {
+            $id = isset($t['id']) ? (int) $t['id'] : 0;
+            if ($id > 0) {
+                $taskIds[] = $id;
+            }
+        }
+        if (empty($taskIds)) return $links;
         $taskSet  = array_flip($taskIds);
         $parentMap = $this->buildParentMap($taskIds);
 

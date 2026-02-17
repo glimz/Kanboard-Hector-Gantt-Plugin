@@ -75,6 +75,7 @@
     margin: 0 0 10px 0;
     font-size: 14px;
     font-weight: bold;
+    color: #000;
 }
 
 .dhtmlx-stats { display: flex; gap: 20px; }

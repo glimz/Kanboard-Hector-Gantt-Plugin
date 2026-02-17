@@ -211,6 +211,16 @@ body.gantt-dark-mode .gantt-sprint-create-link a {
     gap: 10px;
 }
 
+/* Light mode: show grid column dividers in the left table */
+.gantt_grid .gantt_grid_head_cell,
+.gantt_grid .gantt_cell {
+    border-right: 1px solid #e0e0e0;
+}
+
+.gantt_grid .gantt_grid_head_cell {
+    border-bottom: 1px solid #e0e0e0;
+}
+
 .dhtmlx-gantt-toolbar .group-by-block,
 .dhtmlx-gantt-toolbar .group-by-block span,
 .dhtmlx-gantt-toolbar .group-by-block select,
@@ -880,6 +890,10 @@ body.gantt-dark-mode .dhtmlx-gantt-toolbar .group-by-block select {
     border: 1px solid #3a3a3a !important;
 }
 
+body.gantt-dark-mode .dhtmlx-group-label {
+    color: #ffffff !important;
+}
+
 body.gantt-dark-mode .page-header,
 body.gantt-dark-mode .page-footer,
 body.gantt-dark-mode .sidebar {
@@ -1038,6 +1052,10 @@ body.gantt-dark-mode .dhtmlx-stat-label,
 body.gantt-dark-mode .dhtmlx-info-section h3,
 body.gantt-dark-mode .dhtmlx-gantt-toolbar .group-by-block span {
     color: #f0f0f0 !important;
+}
+
+body.gantt-dark-mode .dhtmlx-gantt-toolbar .group-by-block span {
+    color: #ffffff !important;
 }
 
 body.gantt-dark-mode .dhtmlx-stat-value {

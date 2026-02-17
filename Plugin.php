@@ -56,12 +56,15 @@ class Plugin extends Base
 
         // TaskGanttController permissions
         $this->projectAccessMap->add('TaskGanttController', 'show', Role::PROJECT_VIEWER);
+        $this->projectAccessMap->add('TaskGanttController', 'getData', Role::PROJECT_VIEWER);
+        $this->projectAccessMap->add('TaskGanttController', 'getProjectMembers', Role::PROJECT_VIEWER);
         $this->projectAccessMap->add('TaskGanttController', 'save', Role::PROJECT_MEMBER);
         $this->projectAccessMap->add('TaskGanttController', 'create', Role::PROJECT_MEMBER);
         $this->projectAccessMap->add('TaskGanttController', 'remove', Role::PROJECT_MEMBER);
         $this->projectAccessMap->add('TaskGanttController', 'dependency', Role::PROJECT_MEMBER);
         $this->projectAccessMap->add('TaskGanttController', 'removeDependency', Role::PROJECT_MEMBER);
         $this->projectAccessMap->add('TaskGanttController', 'addDependency',    Role::PROJECT_MEMBER);
+        $this->projectAccessMap->add('TaskGanttController', 'saveMoveDependenciesSetting', Role::PROJECT_MEMBER);
         
         // ProjectGanttController permissions
         $this->projectAccessMap->add('ProjectGanttController', 'save', Role::PROJECT_MANAGER);
@@ -71,7 +74,6 @@ class Plugin extends Base
         //
         $this->template->hook->attach('template:project-header:view-switcher', $pluginId.':project_header/views');
         $this->template->hook->attach('template:project:dropdown', $pluginId.':project/dropdown');
-        $this->template->hook->attach('template:project-list:menu:after', $pluginId.':project_list/menu');
         $this->template->hook->attach('template:config:sidebar', $pluginId.':config/sidebar');
 
         //
@@ -144,12 +146,12 @@ class Plugin extends Base
 
     public function getPluginHomepage()
     {
-        return 'https://github.com/yourusername/kanboard-dhtmlx-gantt';
+        return 'https://github.com/ProfessorEasley/Kanboard-Hector-Gantt-Plugin';
     }
 
     public function getCompatibleVersion()
     {
-        return '>1.2.3';
+        return '>=1.2.3';
     }
 
     private function getPluginId(): string

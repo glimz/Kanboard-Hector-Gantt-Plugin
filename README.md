@@ -1,33 +1,44 @@
 
 ## Kanboard Hector Gantt Plugin
 
-This plugin adds an advanced DHtmlX-based Gantt chart view for Kanboard
-projects, including sprint support, dependency arrows, workload view,
-and dark-mode friendly styling.
+Advanced DHtmlX-based Gantt charts for Kanboard projects. Includes sprint support, dependency arrows, workload view, and dark-mode friendly styling.
 
-### Deployment / Installation
+### Compatibility
 
-1. **Download the plugin code**
-   - If you use the GitHub **“Download ZIP”** button, GitHub will create a folder like `Kanboard-Hector-Gantt-Plugin-main` after you unzip.
-2. **Ensure the folder name matches the plugin id**
-   - The plugin uses the folder name as its id. Keep the default folder name, or update the folder name consistently if you customize it.
-3. **Copy into Kanboard**
-   - Move the plugin folder into your Kanboard `plugins/` directory (for example: `KANBOARD_ROOT/plugins/<plugin-folder>`).
-4. **Verify assets**
-   - Ensure the DHtmlX assets are available under `plugins/<plugin-folder>/Assets/` (already included in this repo).
-5. **Open the Gantt view in Kanboard**
-   - In Kanboard, go to a project and use the `Gantt` view switcher in the header to open the chart.
+Tested with Kanboard `>=1.2.3`. If you need a tighter compatibility range, update it in `Plugin.php` and release notes.
+
+### Installation
+
+1. Download the release ZIP (not the GitHub auto-generated source ZIP).
+2. Ensure the extracted folder name is exactly `DhtmlGantt`.
+3. Copy the folder into `KANBOARD_ROOT/plugins/DhtmlGantt`.
+4. Verify assets exist under `plugins/DhtmlGantt/Assets/`.
+5. In a project, use the `Gantt` view switcher in the header.
 
 No additional configuration is required for a default setup.
 
+### Configuration
+
+Admin settings are available under `Settings -> Plugins -> Hector Gantt`:
+- Default task sorting and default view mode
+- Default search query and excluded columns
+- Dependency link IDs and hierarchy link IDs
+
+### Upgrade Notes
+
+- Always replace the full `plugins/DhtmlGantt` folder with the new release ZIP content.
+- If you changed link IDs or custom settings, re-check them after upgrade.
+
 ### Developer Notes
 
-For maintainers who need to modify behavior:
-
-- See `KB_COMMENT_TABLE.md` for the KB_* tag index used in comments.
-- The main frontend entrypoint is `Assets/dhtmlx-init.js`.
-- Styling is split between:
+- Comment index: `KB_COMMENT_TABLE.md`
+- Main frontend entrypoint: `Assets/dhtmlx-init.js`
+- Styling layers:
   - Vendor CSS: `Assets/dhtmlxgantt.css`
   - Theme CSS: `Assets/gantt-theme.css`
-  - Override CSS: `Assets/gantt-overrides.css`
+  - Overrides: `Assets/gantt-overrides.css`
+
+### License
+
+This plugin is MIT licensed. It bundles DHtmlX Gantt, which is dual-licensed (GPL 2.0 or commercial). Ensure your usage complies with the DHtmlX license terms.
 

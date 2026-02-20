@@ -294,6 +294,39 @@ body.gantt-dark-mode .gantt_link_corner::after {
     box-shadow: 0 0 0 2px rgba(39, 174, 96, 0.2) !important;
 }
 
+/* ===== KB_Sprints_Logic: Sprint bracket end-caps (no layout shift) ===== */
+#dhtmlx-gantt-chart .gantt_task_line.sprint-block {
+    --dhx-sprint-cap-color: rgba(55, 28, 71, 0.82);
+    --dhx-sprint-cap-thickness: 2px;
+    --dhx-sprint-cap-width: 8px;
+    background-image:
+        linear-gradient(var(--dhx-sprint-cap-color), var(--dhx-sprint-cap-color)),
+        linear-gradient(var(--dhx-sprint-cap-color), var(--dhx-sprint-cap-color)),
+        linear-gradient(var(--dhx-sprint-cap-color), var(--dhx-sprint-cap-color)),
+        linear-gradient(var(--dhx-sprint-cap-color), var(--dhx-sprint-cap-color)),
+        linear-gradient(var(--dhx-sprint-cap-color), var(--dhx-sprint-cap-color)),
+        linear-gradient(var(--dhx-sprint-cap-color), var(--dhx-sprint-cap-color)) !important;
+    background-repeat: no-repeat !important;
+    background-size:
+        var(--dhx-sprint-cap-thickness) 100%,
+        var(--dhx-sprint-cap-width) var(--dhx-sprint-cap-thickness),
+        var(--dhx-sprint-cap-width) var(--dhx-sprint-cap-thickness),
+        var(--dhx-sprint-cap-thickness) 100%,
+        var(--dhx-sprint-cap-width) var(--dhx-sprint-cap-thickness),
+        var(--dhx-sprint-cap-width) var(--dhx-sprint-cap-thickness) !important;
+    background-position:
+        left top,
+        left top,
+        left bottom,
+        right top,
+        right top,
+        right bottom !important;
+}
+
+body.gantt-dark-mode #dhtmlx-gantt-chart .gantt_task_line.sprint-block {
+    --dhx-sprint-cap-color: rgba(232, 214, 245, 0.9);
+}
+
 /* Any remaining icon elements that need to be replaced */
 .dhx_gantt_icon::before,
 .dhx_gantt_icon:before {

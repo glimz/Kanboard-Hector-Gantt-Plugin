@@ -293,7 +293,7 @@ class TaskGanttFormatter extends BaseFormatter implements FormatterInterface
                 'task_id' => $taskId
             )),
             'readonly' => $this->isReadonly($task),
-            'type' => $taskType === 'sprint' ? 'project' : 'task',
+            'type' => $taskType === 'sprint' ? 'project' : (($isMilestone || $taskType === 'milestone') ? 'milestone' : 'task'),
             'is_milestone' => $isMilestone,
             'open' => true,
         

@@ -236,6 +236,64 @@ body.gantt-dark-mode .gantt_link_corner::after {
     height: 0 !important;
 }
 
+/* ===== KB_Task_Types: Milestone timeline marker ===== */
+#dhtmlx-gantt-chart {
+    --dhx-milestone-row-height: 35px;
+    --dhx-milestone-size: clamp(10px, calc(var(--dhx-milestone-row-height) * 0.45), 18px);
+}
+
+#dhtmlx-gantt-chart .gantt_task_line.gantt_milestone,
+#dhtmlx-gantt-chart .gantt_task_line.dhtmlx-milestone-marker {
+    --dhx-milestone-stroke: var(--dhx-gantt-task-background, var(--dhx-gantt-milestone-background, #27ae60));
+    width: var(--dhx-milestone-size) !important;
+    height: var(--dhx-milestone-size) !important;
+    min-width: var(--dhx-milestone-size) !important;
+    max-width: var(--dhx-milestone-size) !important;
+    min-height: var(--dhx-milestone-size) !important;
+    max-height: var(--dhx-milestone-size) !important;
+    background: transparent !important;
+    border: 2px solid var(--dhx-milestone-stroke) !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+    transform: rotate(45deg) !important;
+    transform-origin: center center !important;
+    margin-left: calc(var(--dhx-milestone-size) / -2) !important;
+    margin-top: calc(var(--dhx-milestone-size) / +2.5) !important;
+    overflow: visible !important;
+    display: block !important;
+    padding: 0 !important;
+}
+
+#dhtmlx-gantt-chart .gantt_task_line.gantt_milestone::before,
+#dhtmlx-gantt-chart .gantt_task_line.dhtmlx-milestone-marker::before {
+    content: none !important;
+    display: none !important;
+}
+
+#dhtmlx-gantt-chart .gantt_task_line.gantt_milestone::after,
+#dhtmlx-gantt-chart .gantt_task_line.dhtmlx-milestone-marker::after {
+    content: none !important;
+    display: none !important;
+}
+
+#dhtmlx-gantt-chart .gantt_task_line.gantt_milestone .gantt_task_content,
+#dhtmlx-gantt-chart .gantt_task_line.dhtmlx-milestone-marker .gantt_task_content,
+#dhtmlx-gantt-chart .gantt_task_line.gantt_milestone .gantt_task_progress,
+#dhtmlx-gantt-chart .gantt_task_line.dhtmlx-milestone-marker .gantt_task_progress,
+#dhtmlx-gantt-chart .gantt_task_line.gantt_milestone .gantt_task_progress_drag,
+#dhtmlx-gantt-chart .gantt_task_line.dhtmlx-milestone-marker .gantt_task_progress_drag,
+#dhtmlx-gantt-chart .gantt_task_line.gantt_milestone .gantt_task_drag,
+#dhtmlx-gantt-chart .gantt_task_line.dhtmlx-milestone-marker .gantt_task_drag,
+#dhtmlx-gantt-chart .gantt_task_line.gantt_milestone .gantt_link_control,
+#dhtmlx-gantt-chart .gantt_task_line.dhtmlx-milestone-marker .gantt_link_control {
+    display: none !important;
+}
+
+#dhtmlx-gantt-chart .gantt_selected .gantt_task_line.gantt_milestone,
+#dhtmlx-gantt-chart .gantt_selected .gantt_task_line.dhtmlx-milestone-marker {
+    box-shadow: 0 0 0 2px rgba(39, 174, 96, 0.2) !important;
+}
+
 /* Any remaining icon elements that need to be replaced */
 .dhx_gantt_icon::before,
 .dhx_gantt_icon:before {

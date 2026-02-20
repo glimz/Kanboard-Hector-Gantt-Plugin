@@ -429,8 +429,7 @@ function restoreInlineTaskSnapshot(snapshot) {
     gantt.selectTask(newId);
     if (snapshot.is_milestone) {
         var newTask = gantt.getTask(newId);
-        newTask.is_milestone = true;
-        newTask.type = 'task';
+        normalizeMilestoneTask(newTask);
         gantt.updateTask(newId);
     }
     return newId;
@@ -641,6 +640,42 @@ function isSprintTask(task) {
         return false;
     }
     return task.task_type === 'sprint' || task.type === 'project';
+}
+
+function isMilestoneTask(task) {
+    if (!task) {
+        return false;
+    }
+    return task.task_type === 'milestone' || task.type === 'milestone' || !!task.is_milestone;
+}
+
+function normalizeMilestoneTask(task) {
+    if (!task || !isMilestoneTask(task)) {
+        return;
+    }
+    task.task_type = 'milestone';
+    task.type = 'milestone';
+    task.is_milestone = true;
+    task.color = '#27ae60';
+    if (task.start_date) {
+        task.end_date = new Date(task.start_date);
+    }
+    task.duration = 0;
+}
+
+function syncMilestoneMarkerSize() {
+    if (typeof gantt === 'undefined' || !gantt || !gantt.config) {
+        return;
+    }
+    var container = document.getElementById('dhtmlx-gantt-chart');
+    if (!container) {
+        return;
+    }
+    var rowHeight = parseInt(gantt.config.row_height, 10);
+    if (!rowHeight || rowHeight < 1) {
+        rowHeight = 35;
+    }
+    container.style.setProperty('--dhx-milestone-row-height', rowHeight + 'px');
 }
 
 function updateSprintListFromTasks(tasks) {
@@ -992,11 +1027,13 @@ function initDhtmlxGantt() {
     //new
     gantt.templates.task_class = function(start, end, task) {
         var className = "";
+        var isMilestone = isMilestoneTask(task);
+        if (isMilestone) {
+            normalizeMilestoneTask(task);
+            className += "dhtmlx-milestone-marker ";
+        }
         
-        // Milestone takes priority over other styling
-        if (task.is_milestone) {
-            className += "milestone-block ";
-        } else if (task.task_type === 'sprint' || task.type === 'project') {
+        if (task.task_type === 'sprint' || task.type === 'project') {
             className += "sprint-block ";
         } else if (task.priority) {
             className += "dhtmlx-priority-" + task.priority + " ";
@@ -1007,9 +1044,11 @@ function initDhtmlxGantt() {
         }
         
         // Add workload-based border class
-        var workloadClass = getWorkloadClassForTask(task);
-        if (workloadClass) {
-            className += workloadClass + " ";
+        if (!isMilestone) {
+            var workloadClass = getWorkloadClassForTask(task);
+            if (workloadClass) {
+                className += workloadClass + " ";
+            }
         }
         
         return className;
@@ -1017,13 +1056,16 @@ function initDhtmlxGantt() {
     
     // Progress template
     gantt.templates.progress_text = function(start, end, task) {
+        if (isMilestoneTask(task)) {
+            return "";
+        }
         return "<span>" + Math.round(task.progress * 100) + "% </span>";
     };
     
-    // Task text template - show task name for regular tasks, "M" for milestones
+    // Task text template - keep native milestone diamond without bar text
     gantt.templates.task_text = function(start, end, task) {
-        if (task.is_milestone) {
-            return "M";
+        if (isMilestoneTask(task)) {
+            return "";
         }
         
         return task.text;
@@ -1031,6 +1073,9 @@ function initDhtmlxGantt() {
     
     // ===== KB_Name_Display: Assignee name on right side of task bar =====
     gantt.templates.rightside_text = function(start, end, task) {
+        if (isMilestoneTask(task)) {
+            return "";
+        }
         if (task.assignee) {
             return task.assignee;
         }
@@ -1044,6 +1089,17 @@ function initDhtmlxGantt() {
         var assigneeLabel = task.assignee || i18n.unassigned || '';
         var categoryLabel = task.group || 'No Category';  // task.group contains category name
         var html = "";
+
+        if (isMilestoneTask(task)) {
+            html += "<b>Milestone:</b> " + task.text + "<br/>";
+            html += "<b>Date:</b> " + gantt.templates.tooltip_date_format(start) + "<br/>";
+            html += "<b>Assigned to:</b> " + assigneeLabel;
+
+            if (task.link) {
+                html += "<br/><a href='" + task.link + "' target='_blank'>View in Kanboard</a>";
+            }
+            return html;
+        }
         
         html += "<b>Task:</b> " + task.text + "<br/>";
         html += "<b>Category:</b> <span style='font-weight:bold;'>" + categoryLabel + "</span><br/>";
@@ -1182,7 +1238,7 @@ gantt.attachEvent("onBeforeLightbox", function(id) {
     
     // Set task_type based on existing properties
     if (!task.task_type) {
-        if (task.is_milestone) {
+        if (isMilestoneTask(task)) {
             task.task_type = 'milestone';
         } else if (task.type === 'project') {
             task.task_type = 'sprint';
@@ -1345,7 +1401,7 @@ function setupLightboxFieldToggle(retryCount) {
     // Function to toggle fields based on type
     var toggleFields = function() {
         var currentValue = typeSelect.value || desiredType;
-        var isMilestone = currentValue === 'milestone' || (task && task.is_milestone);
+        var isMilestone = currentValue === 'milestone' || (task && isMilestoneTask(task));
         var isSprint = currentValue === 'sprint' || (task && (task.task_type === 'sprint' || task.type === 'project'));
         var isRegularTask = !isMilestone && !isSprint;
         
@@ -1449,6 +1505,8 @@ function setupLightboxFieldToggle(retryCount) {
             task.is_milestone = newTypeValue === 'milestone';
             if (newTypeValue === 'sprint') {
                 task.type = 'project';
+            } else if (newTypeValue === 'milestone') {
+                task.type = 'milestone';
             } else {
                 task.type = 'task';
             }
@@ -1693,9 +1751,9 @@ gantt.attachEvent("onLightboxSave", function(id, task, is_new) {
         task.color = "#9b59b6"; // Purple
         task.is_milestone = false;
     } else if (task.task_type === 'milestone') {
-        task.type = "task";
-        task.color = "#27ae60"; // Green
+        task.type = "milestone";
         task.is_milestone = true;
+        normalizeMilestoneTask(task);
     } else {
         task.type = "task";
         task.is_milestone = false;
@@ -2175,6 +2233,7 @@ gantt.form_blocks["template"] = {
     
     // Initialize Gantt
     try {
+        syncMilestoneMarkerSize();
         gantt.init("dhtmlx-gantt-chart");
 
         
@@ -2258,6 +2317,8 @@ gantt.form_blocks["template"] = {
         gantt.attachEvent("onAfterLinkDelete", function() { fixArrowHeads(); snapLinkLines(); });
         gantt.attachEvent("onDataRender", function() { fixArrowHeads(); snapLinkLines(); });
         gantt.attachEvent("onGanttRender", function() { fixArrowHeads(); snapLinkLines(); }); // Also run after full render
+        gantt.attachEvent("onDataRender", syncMilestoneMarkerSize);
+        gantt.attachEvent("onGanttRender", syncMilestoneMarkerSize);
         
         // ✅ Use MutationObserver to catch any arrow DOM changes
         var observer = new MutationObserver(function(mutations) {
@@ -2412,16 +2473,29 @@ function setupShowProgressToggle() {
 function setupManualDependencyMovement() {
     var taskOriginalDates = {};
     var isMovingDependencies = false; // Flag to prevent re-entrant calls
+    var moveMode = (gantt.config.drag_mode && gantt.config.drag_mode.move) ? gantt.config.drag_mode.move : 'move';
     
     // Store original dates before drag
     gantt.attachEvent("onBeforeTaskDrag", function(id, mode, e) {
+        var task = gantt.getTask(id);
+        if (isMilestoneTask(task) && mode !== moveMode) {
+            return false;
+        }
+
         if (!moveDependenciesEnabled || isMovingDependencies) return true;
         
-        var task = gantt.getTask(id);
         taskOriginalDates[id] = {
             start: new Date(task.start_date),
             end: new Date(task.end_date)
         };
+        return true;
+    });
+
+    // Milestones remain point-in-time markers while moving horizontally.
+    gantt.attachEvent("onTaskDrag", function(id, mode, task, original) {
+        if (isMilestoneTask(task) && mode === moveMode) {
+            normalizeMilestoneTask(task);
+        }
         return true;
     });
     
@@ -2434,6 +2508,7 @@ function setupManualDependencyMovement() {
         }
         
         if (!moveDependenciesEnabled || !taskOriginalDates[id]) {
+            recalcMilestonesDrivenByTask(id);
             delete taskOriginalDates[id];
             return;
         }
@@ -2446,6 +2521,7 @@ function setupManualDependencyMovement() {
         var timeDiff = newStart - originalStart;
         
         if (timeDiff === 0) {
+            recalcMilestonesDrivenByTask(id);
             delete taskOriginalDates[id];
             return;
         }
@@ -2466,8 +2542,12 @@ function setupManualDependencyMovement() {
                 type: 'info',
                 expire: 2000
             });
-        } else {
         }
+
+        recalcMilestonesDrivenByTask(id);
+        movedTasks.forEach(function(movedTaskId) {
+            recalcMilestonesDrivenByTask(movedTaskId);
+        });
         
         delete taskOriginalDates[id];
     });
@@ -2601,13 +2681,21 @@ function normalizeTask(task) {
     }
 
     var i18n = getGanttI18n();
+    var isMilestone = task.task_type === 'milestone' || task.type === 'milestone' || !!task.is_milestone;
     var duration = parseInt(task.duration, 10);
-    if (!duration || duration < 1) duration = 1;
+    if (isMilestone) {
+        duration = 0;
+    } else if (!duration || duration < 1) {
+        duration = 1;
+    }
 
     var startDateObj = parseDateValue(task.start_date) || new Date();
     var endDateObj = parseDateValue(task.end_date);
     if (!endDateObj) {
-        endDateObj = new Date(startDateObj.getTime() + duration * 86400000);
+        endDateObj = isMilestone ? new Date(startDateObj) : new Date(startDateObj.getTime() + duration * 86400000);
+    }
+    if (isMilestone) {
+        endDateObj = new Date(startDateObj);
     }
 
     normalized.text = task.text || task.name || '(Untitled)';
@@ -2630,8 +2718,17 @@ function normalizeTask(task) {
         normalized.parent = 0;
     }
 
-    normalized.task_type = task.task_type || 'task';
-    normalized.type = task.type || (normalized.task_type === 'sprint' ? 'project' : 'task');
+    normalized.task_type = task.task_type || (isMilestone ? 'milestone' : 'task');
+    normalized.type = task.type || (normalized.task_type === 'sprint' ? 'project' : (isMilestone ? 'milestone' : 'task'));
+    normalized.is_milestone = isMilestone || normalized.task_type === 'milestone';
+
+    if (normalized.is_milestone) {
+        normalized.task_type = 'milestone';
+        normalized.type = 'milestone';
+        normalized.end_date = normalized.start_date;
+        normalized.duration = 0;
+        normalized.color = '#27ae60';
+    }
 
     if (!normalized.assignee) normalized.assignee = i18n.unassigned || '';
     if (!normalized.group) normalized.group = 'Ungrouped';
@@ -2921,41 +3018,178 @@ function smartFitToScreen() {
 }
 //new
 
+function getTaskEffectiveEndDate(task) {
+    if (!task) return null;
+    if (task.end_date) {
+        var parsedEnd = new Date(task.end_date);
+        if (!isNaN(parsedEnd.getTime())) {
+            return parsedEnd;
+        }
+    }
+    if (!task.start_date) return null;
+    var parsedStart = new Date(task.start_date);
+    if (isNaN(parsedStart.getTime())) {
+        return null;
+    }
+    return gantt.calculateEndDate(parsedStart, task.duration || 1);
+}
+
+function collectMilestoneDriverEndDates(milestoneId) {
+    var driverDates = [];
+    if (!gantt || !gantt.isTaskExists(milestoneId)) {
+        return driverDates;
+    }
+
+    // Driver 1: direct children
+    var children = gantt.getChildren(milestoneId) || [];
+    for (var i = 0; i < children.length; i++) {
+        var childId = children[i];
+        if (!gantt.isTaskExists(childId)) continue;
+        var childTask = gantt.getTask(childId);
+        var childEnd = getTaskEffectiveEndDate(childTask);
+        if (childEnd) {
+            driverDates.push(childEnd);
+        }
+    }
+
+    // Driver 2: incoming dependency links (source -> milestone)
+    var links = gantt.getLinks() || [];
+    for (var j = 0; j < links.length; j++) {
+        var link = links[j];
+        if (!link) continue;
+        if (String(link.target) !== String(milestoneId)) continue;
+        if (String(link.source) === String(milestoneId)) continue;
+        if (!gantt.isTaskExists(link.source)) continue;
+        var sourceTask = gantt.getTask(link.source);
+        var sourceEnd = getTaskEffectiveEndDate(sourceTask);
+        if (sourceEnd) {
+            driverDates.push(sourceEnd);
+        }
+    }
+
+    return driverDates;
+}
+
+function recalcMilestoneFromDriversById(milestoneId) {
+    if (!gantt || !gantt.isTaskExists(milestoneId)) {
+        return false;
+    }
+    var milestone = gantt.getTask(milestoneId);
+    if (!isMilestoneTask(milestone)) {
+        return false;
+    }
+
+    var driverDates = collectMilestoneDriverEndDates(milestoneId);
+    if (driverDates.length === 0) {
+        return false;
+    }
+
+    var maxEnd = new Date(driverDates[0]);
+    for (var i = 1; i < driverDates.length; i++) {
+        if (driverDates[i] > maxEnd) {
+            maxEnd = new Date(driverDates[i]);
+        }
+    }
+
+    var changed = false;
+    var currentStart = parseDateValue(milestone.start_date);
+    var currentEnd = parseDateValue(milestone.end_date);
+    var maxTime = maxEnd.getTime();
+
+    if (!currentStart || currentStart.getTime() !== maxTime) {
+        milestone.start_date = new Date(maxEnd);
+        changed = true;
+    }
+    if (!currentEnd || currentEnd.getTime() !== maxTime) {
+        milestone.end_date = new Date(maxEnd);
+        changed = true;
+    }
+    if (milestone.duration !== 0) {
+        milestone.duration = 0;
+        changed = true;
+    }
+
+    if (changed) {
+        normalizeMilestoneTask(milestone);
+        gantt.refreshTask(milestoneId);
+        gantt.updateTask(milestoneId);
+    }
+
+    return changed;
+}
+
+function recalcMilestonesDrivenByTask(taskId) {
+    if (taskId === undefined || taskId === null) {
+        return;
+    }
+    var links = gantt.getLinks() || [];
+    var milestoneIds = {};
+    for (var i = 0; i < links.length; i++) {
+        var link = links[i];
+        if (!link) continue;
+        if (String(link.source) !== String(taskId)) continue;
+        if (!gantt.isTaskExists(link.target)) continue;
+        var maybeMilestone = gantt.getTask(link.target);
+        if (isMilestoneTask(maybeMilestone)) {
+            milestoneIds[link.target] = true;
+        }
+    }
+    Object.keys(milestoneIds).forEach(function(milestoneId) {
+        recalcMilestoneFromDriversById(milestoneId);
+    });
+}
+
+function recalcAllDrivenMilestones() {
+    gantt.eachTask(function(task) {
+        if (task && isMilestoneTask(task)) {
+            recalcMilestoneFromDriversById(task.id);
+        }
+    });
+}
+
 /**
- * ✅ ADJUST SPRINT DURATION based on child tasks
- * Only applies to sprints (task_type === 'sprint' or type === 'project')
- * Regular parent-child tasks do NOT auto-adjust
+ * Auto-adjust sprint/milestone parent dates from direct children.
+ * Sprints span children; milestones snap to latest driven end date.
  */
 function recalcParentDuration(childTask) {
     if (!childTask || !childTask.parent) return;
 
     var parentId = childTask.parent;
+    if (!gantt.isTaskExists(parentId)) return;
+
     var parent = gantt.getTask(parentId);
     if (!parent) return;
     
-    // ✅ ONLY adjust duration for SPRINTS, not regular parent tasks
-    var isSprint = parent.task_type === 'sprint' || parent.type === 'project';
-    if (!isSprint) {
+    var parentIsSprint = isSprintTask(parent);
+    if (isMilestoneTask(parent)) {
+        recalcMilestoneFromDriversById(parentId);
+        return;
+    }
+    if (!parentIsSprint) {
         return;
     }
 
-    // Gather all direct children of the sprint
+    // Gather all direct children of this sprint
     var children = gantt.getChildren(parentId).map(function(id) {
         return gantt.getTask(id);
+    }).filter(function(task) {
+        return !!task;
     });
 
     if (children.length === 0) return;
 
-    // Compute earliest start and latest end among children
-    var minStart = children[0].start_date;
-    var maxEnd = children[0].end_date;
+    // Compute earliest start and latest end among children.
+    var minStart = new Date(children[0].start_date);
+    var firstEnd = children[0].end_date ? new Date(children[0].end_date) : gantt.calculateEndDate(children[0].start_date, children[0].duration || 1);
+    var maxEnd = new Date(firstEnd);
     for (var i = 1; i < children.length; i++) {
         var c = children[i];
-        if (c.start_date < minStart) minStart = c.start_date;
-        if (c.end_date > maxEnd) maxEnd = c.end_date;
+        var childStart = new Date(c.start_date);
+        var childEnd = c.end_date ? new Date(c.end_date) : gantt.calculateEndDate(c.start_date, c.duration || 1);
+        if (childStart < minStart) minStart = childStart;
+        if (childEnd > maxEnd) maxEnd = childEnd;
     }
 
-    // Update sprint start/end based on new bounds
     var changed = false;
     if (+minStart !== +parent.start_date) {
         parent.start_date = new Date(minStart);
@@ -2973,19 +3207,15 @@ function recalcParentDuration(childTask) {
 }
 
 /**
- * ✅ RECALCULATE ALL SPRINT DURATIONS after data load
- * Only adjusts sprints, not regular parent tasks
+ * Recalculate all parent spans after data load (sprints + milestones).
  */
 function recalcAllParentDurations() {
     gantt.eachTask(function(task) {
-        if (task.parent) {
-            var parent = gantt.getTask(task.parent);
-            // Only recalc if parent is a sprint
-            if (parent && (parent.task_type === 'sprint' || parent.type === 'project')) {
-                recalcParentDuration(task);
-            }
+        if (task && task.parent) {
+            recalcParentDuration(task);
         }
     });
+    recalcAllDrivenMilestones();
     gantt.render();
 }
 
@@ -3006,6 +3236,21 @@ function setupGanttEventHandlers() {
             gantt.message({ type: "warning", text, expire: 1500 });
         };
     }
+
+    // Keep milestones on their current row (horizontal timeline dragging only).
+    gantt.attachEvent("onBeforeTaskMove", function(id, parent, tindex) {
+        if (!gantt.isTaskExists(id)) {
+            return true;
+        }
+        var task = gantt.getTask(id);
+        if (!isMilestoneTask(task)) {
+            return true;
+        }
+        var currentParent = task.parent || 0;
+        var targetParent = parent || 0;
+        return String(currentParent) === String(targetParent);
+    });
+
     // Data processor for CRUD operations - URLs will be set by template
     if (typeof window.ganttUrls !== 'undefined' && window.ganttUrls.update) {
         
@@ -3116,9 +3361,9 @@ function setupGanttEventHandlers() {
             successfullyCreatedTaskIds[id] = true;
             
             // Apply color based on type
-            if (task.is_milestone) {
-                task.color = "#27ae60";
-            } else if (task.task_type === 'sprint') {
+            if (isMilestoneTask(task)) {
+                normalizeMilestoneTask(task);
+            } else if (isSprintTask(task)) {
                 task.color = "#9b59b6";
             } else {
                 task.color = getCategoryColorHex(task.category_id);
@@ -3281,11 +3526,10 @@ function setupGanttEventHandlers() {
             //     }
             // }
         
-            // Keep your milestone color tweak
-            if (task.is_milestone) {
-                task.color = "#27ae60";
+            if (isMilestoneTask(task)) {
+                normalizeMilestoneTask(task);
                 gantt.refreshTask(id);
-            } else if (task.task_type === 'sprint') {
+            } else if (isSprintTask(task)) {
                 task.color = "#9b59b6";
             } else {
                 task.color = getCategoryColorHex(task.category_id);
@@ -3295,6 +3539,10 @@ function setupGanttEventHandlers() {
             if (task.parent) {
                 recalcParentDuration(task);
                 gantt.refreshTask(task.parent, true);
+            }
+            recalcMilestonesDrivenByTask(id);
+            if (isMilestoneTask(task)) {
+                recalcMilestoneFromDriversById(id);
             }
         
             // Queue save to backend - include all fields with time precision formatting
@@ -3583,6 +3831,10 @@ function setupGanttEventHandlers() {
         
         // Handle after task deletion - restore child tasks if they were removed
         gantt.attachEvent("onAfterTaskDelete", function(id, task) {
+            if (task && task.parent) {
+                recalcParentDuration(task);
+            }
+            recalcAllDrivenMilestones();
             
             // Check if we have released child tasks to restore
             if (window.__releasedChildTasks && window.__releasedChildTasks.sprintId === id) {
@@ -3639,6 +3891,9 @@ function setupGanttEventHandlers() {
                 return;
             }
             isProcessingLink = true;
+            if (link && link.target) {
+                recalcMilestoneFromDriversById(link.target);
+            }
             
             // Send dependency to server using fetch API
             fetch(window.ganttUrls.createLink, {
@@ -3694,6 +3949,9 @@ function setupGanttEventHandlers() {
             // Prevent processing during link creation cleanup
             if (isProcessingLink) {
                 return;
+            }
+            if (link && link.target) {
+                recalcMilestoneFromDriversById(link.target);
             }
             
             
@@ -4273,7 +4531,10 @@ function groupByAssignee() {
                 priority: task.priority,
                 color: task.color,
                 parent: group.id, // Set parent to group
-                assignee: task.assignee
+                assignee: task.assignee,
+                task_type: task.task_type,
+                type: task.type,
+                is_milestone: !!task.is_milestone
             });
         });
     }
@@ -4364,7 +4625,10 @@ function groupByUserGroup() {
                 priority: task.priority,
                 color: task.color,
                 parent: group.id, // Set parent to group
-                group: task.group
+                group: task.group,
+                task_type: task.task_type,
+                type: task.type,
+                is_milestone: !!task.is_milestone
             });
         });
     }
@@ -4456,7 +4720,9 @@ function groupBySprint() {
                 priority: task.priority,
                 color: task.color,
                 parent: sprint.id,
-                task_type: task.task_type
+                task_type: task.task_type,
+                type: task.type,
+                is_milestone: !!task.is_milestone
             });
         });
     }
@@ -4488,7 +4754,9 @@ function groupBySprint() {
                 priority: task.priority,
                 color: task.color,
                 parent: noSprintGroupId,
-                task_type: task.task_type
+                task_type: task.task_type,
+                type: task.type,
+                is_milestone: !!task.is_milestone
             });
         });
     }

@@ -314,44 +314,11 @@ body.gantt-dark-mode .gantt-sprint-create-link a {
     box-shadow: 0 0 10px rgba(102, 126, 234, 0.6);
 }
 
-/* ===== KB_Task_Types: Milestone Styles - Green Color ===== */
-.gantt_task_line.gantt_milestone,
-.gantt_task_line.milestone-block {
+/* ===== KB_Task_Types: Milestone Styles ===== */
+/* Keep native milestone diamond shape and only set color. */
+.gantt_task_line.gantt_milestone {
     background-color: #27ae60 !important;
     border-color: #229954 !important;
-}
-
-.gantt_task_line.gantt_milestone .gantt_task_content,
-.gantt_task_line.milestone-block .gantt_task_content {
-    color: #000 !important;
-    font-weight: 700 !important;
-    font-size: 14px !important;
-    text-align: center !important;
-    display: flex !important;
-    align-items: center !important;
-    justify-content: center !important;
-}
-
-/* Keep black text during drag operations */
-.gantt_task_line.gantt_milestone.gantt_drag_move .gantt_task_content,
-.gantt_task_line.milestone-block.gantt_drag_move .gantt_task_content,
-.gantt_task_line.gantt_milestone.gantt_drag_resize .gantt_task_content,
-.gantt_task_line.milestone-block.gantt_drag_resize .gantt_task_content,
-.gantt_task_line.gantt_milestone.gantt_drag_progress .gantt_task_content,
-.gantt_task_line.milestone-block.gantt_drag_progress .gantt_task_content {
-    color: #000 !important;
-}
-
-/* Hide the diamond/marker icon for milestones */
-.gantt_task_line.gantt_milestone .gantt_task_marker,
-.gantt_task_line.milestone-block .gantt_task_marker {
-    display: none !important;
-}
-
-/* Hide milestone diamond shape completely */
-.gantt_task_line.gantt_milestone::before,
-.gantt_task_line.gantt_milestone::after {
-    display: none !important;
 }
 
 /* ===== KB_Sprints_Logic: Sprint Styles - Purple ===== */

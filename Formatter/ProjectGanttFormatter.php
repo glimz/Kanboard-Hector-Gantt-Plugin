@@ -99,7 +99,7 @@ class ProjectGanttFormatter extends Base
             'category_id' => $task['category_id'] ?? 0,
             'swimlane_id' => $task['swimlane_id'] ?? 0,
             'column_id' => $task['column_id'] ?? 0,
-            'type' => 'task', // Always use 'task' type to show as rectangular bar
+            'type' => $isMilestone ? 'milestone' : 'task',
             'is_milestone' => $isMilestone,
             'open' => true,
             'readonly' => $this->isReadonly($task),

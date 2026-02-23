@@ -621,3 +621,36 @@ body.gantt-dark-mode .project-header .search .input-addon-field {
 .dhtmlx-stat-value {
     /* No color override */
 }
+
+/* ===== KB_Timeline_Day_Background: Alternate day columns ===== */
+#dhtmlx-gantt-chart .gantt_task_scale .gantt_scale_line .gantt_scale_cell:nth-child(odd) {
+    background-color: #ffffff !important;
+}
+
+#dhtmlx-gantt-chart .gantt_task_scale .gantt_scale_line .gantt_scale_cell:nth-child(even) {
+    background-color: #fafafa !important;
+}
+
+#dhtmlx-gantt-chart .gantt_task_bg .gantt_task_row .gantt_task_cell:nth-child(odd) {
+    background-color: #ffffff !important;
+}
+
+#dhtmlx-gantt-chart .gantt_task_bg .gantt_task_row .gantt_task_cell:nth-child(even) {
+    background-color: #fafafa !important;
+}
+
+body.gantt-dark-mode #dhtmlx-gantt-chart .gantt_task_bg .gantt_task_row .gantt_task_cell:nth-child(odd) {
+    background-color: #000000 !important;
+}
+
+body.gantt-dark-mode #dhtmlx-gantt-chart .gantt_task_bg .gantt_task_row .gantt_task_cell:nth-child(even) {
+    background-color: #111111 !important;
+}
+
+body.gantt-dark-mode #dhtmlx-gantt-chart .gantt_task_scale .gantt_scale_line .gantt_scale_cell:nth-child(odd) {
+    background-color: #000000 !important;
+}
+
+body.gantt-dark-mode #dhtmlx-gantt-chart .gantt_task_scale .gantt_scale_line .gantt_scale_cell:nth-child(even) {
+    background-color: #111111 !important;
+}

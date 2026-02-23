@@ -262,6 +262,7 @@ body.gantt-dark-mode .gantt_link_corner::after {
     overflow: visible !important;
     display: block !important;
     padding: 0 !important;
+    cursor: move !important;
 }
 
 #dhtmlx-gantt-chart .gantt_task_line.gantt_milestone::before,
@@ -277,7 +278,14 @@ body.gantt-dark-mode .gantt_link_corner::after {
 }
 
 #dhtmlx-gantt-chart .gantt_task_line.gantt_milestone .gantt_task_content,
-#dhtmlx-gantt-chart .gantt_task_line.dhtmlx-milestone-marker .gantt_task_content,
+#dhtmlx-gantt-chart .gantt_task_line.dhtmlx-milestone-marker .gantt_task_content {
+    display: block !important;
+    width: 100% !important;
+    height: 100% !important;
+    background: transparent !important;
+    cursor: move !important;
+}
+
 #dhtmlx-gantt-chart .gantt_task_line.gantt_milestone .gantt_task_progress,
 #dhtmlx-gantt-chart .gantt_task_line.dhtmlx-milestone-marker .gantt_task_progress,
 #dhtmlx-gantt-chart .gantt_task_line.gantt_milestone .gantt_task_progress_drag,

@@ -2506,6 +2506,11 @@ function setupManualDependencyMovement() {
         if (isMovingDependencies) {
             return;
         }
+
+        var task = gantt.isTaskExists(id) ? gantt.getTask(id) : null;
+        if (task && task.parent) {
+            recalcParentDuration(task);
+        }
         
         if (!moveDependenciesEnabled || !taskOriginalDates[id]) {
             recalcMilestonesDrivenByTask(id);
@@ -2513,9 +2518,8 @@ function setupManualDependencyMovement() {
             return;
         }
         
-        var task = gantt.getTask(id);
         var originalStart = taskOriginalDates[id].start;
-        var newStart = task.start_date;
+        var newStart = task ? task.start_date : originalStart;
         
         // Calculate time difference
         var timeDiff = newStart - originalStart;
@@ -2547,6 +2551,12 @@ function setupManualDependencyMovement() {
         recalcMilestonesDrivenByTask(id);
         movedTasks.forEach(function(movedTaskId) {
             recalcMilestonesDrivenByTask(movedTaskId);
+            if (gantt.isTaskExists(movedTaskId)) {
+                var movedTask = gantt.getTask(movedTaskId);
+                if (movedTask && movedTask.parent) {
+                    recalcParentDuration(movedTask);
+                }
+            }
         });
         
         delete taskOriginalDates[id];

@@ -294,37 +294,95 @@ body.gantt-dark-mode .gantt_link_corner::after {
     box-shadow: 0 0 0 2px rgba(39, 174, 96, 0.2) !important;
 }
 
-/* ===== KB_Sprints_Logic: Sprint bracket end-caps (no layout shift) ===== */
+/* ===== KB_Sprints_Logic: Sprint filled angled bar + no link endpoints ===== */
 #dhtmlx-gantt-chart .gantt_task_line.sprint-block {
-    --dhx-sprint-cap-color: rgba(55, 28, 71, 0.82);
-    --dhx-sprint-cap-thickness: 2px;
-    --dhx-sprint-cap-width: 8px;
-    background-image:
-        linear-gradient(var(--dhx-sprint-cap-color), var(--dhx-sprint-cap-color)),
-        linear-gradient(var(--dhx-sprint-cap-color), var(--dhx-sprint-cap-color)),
-        linear-gradient(var(--dhx-sprint-cap-color), var(--dhx-sprint-cap-color)),
-        linear-gradient(var(--dhx-sprint-cap-color), var(--dhx-sprint-cap-color)),
-        linear-gradient(var(--dhx-sprint-cap-color), var(--dhx-sprint-cap-color)),
-        linear-gradient(var(--dhx-sprint-cap-color), var(--dhx-sprint-cap-color)) !important;
+    --dhx-sprint-fill-color: #9b59b6;
+    --dhx-sprint-border-color: #8e44ad;
+    --dhx-sprint-body-height: 14px;
+    --dhx-sprint-end-width: 16px;
+    --dhx-sprint-end-drop: 15px;
+    --dhx-sprint-center-inset: -2px;
+    background: transparent !important;
+    background-image: linear-gradient(var(--dhx-sprint-fill-color), var(--dhx-sprint-fill-color)) !important;
     background-repeat: no-repeat !important;
-    background-size:
-        var(--dhx-sprint-cap-thickness) 100%,
-        var(--dhx-sprint-cap-width) var(--dhx-sprint-cap-thickness),
-        var(--dhx-sprint-cap-width) var(--dhx-sprint-cap-thickness),
-        var(--dhx-sprint-cap-thickness) 100%,
-        var(--dhx-sprint-cap-width) var(--dhx-sprint-cap-thickness),
-        var(--dhx-sprint-cap-width) var(--dhx-sprint-cap-thickness) !important;
-    background-position:
-        left top,
-        left top,
-        left bottom,
-        right top,
-        right top,
-        right bottom !important;
+    background-size: calc(100% - (2 * var(--dhx-sprint-center-inset))) var(--dhx-sprint-body-height) !important;
+    background-position: center top !important;
+    border: none !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+    overflow: hidden !important;
+    clip-path: none !important;
+}
+
+#dhtmlx-gantt-chart .gantt_task_line.sprint-block::before,
+#dhtmlx-gantt-chart .gantt_task_line.sprint-block::after {
+    content: '' !important;
+    position: absolute !important;
+    top: 0 !important;
+    width: var(--dhx-sprint-end-width) !important;
+    height: 125% !important;
+    background: var(--dhx-sprint-fill-color) !important;
+    border: 1px solid var(--dhx-sprint-border-color) !important;
+    box-sizing: border-box !important;
+    pointer-events: none !important;
+    z-index: 2 !important;
+}
+
+#dhtmlx-gantt-chart .gantt_task_line.sprint-block::before {
+    left: 0 !important;
+    clip-path: polygon(
+        0 0,
+        100% 0,
+        var(--dhx-sprint-center-inset) 100%,
+        0 100%
+    ) !important;
+}
+
+#dhtmlx-gantt-chart .gantt_task_line.sprint-block::after {
+    right: 0 !important;
+    clip-path: polygon(
+        0 0,
+        100% 0,
+        100% 100%,
+        calc(100% - var(--dhx-sprint-center-inset)) 100%
+    ) !important;
+}
+
+#dhtmlx-gantt-chart .gantt_task_line.sprint-block .gantt_task_progress,
+#dhtmlx-gantt-chart .gantt_task_line.sprint-block .gantt_task_progress_drag {
+    display: none !important;
+}
+
+#dhtmlx-gantt-chart .gantt_task_line.sprint-block .gantt_task_content,
+#dhtmlx-gantt-chart .gantt_task_line.sprint-block .gantt_task_progress_text {
+    color: #ffffff !important;
+    text-shadow: none !important;
+    font-weight: 700 !important;
+    transform: translateY(-6px) !important;
+}
+
+body:not(.gantt-dark-mode) #dhtmlx-gantt-chart .gantt_task_line.sprint-block .gantt_task_content,
+body:not(.gantt-dark-mode) #dhtmlx-gantt-chart .gantt_task_line.sprint-block .gantt_task_progress_text {
+    color: #ffffff !important;
+}
+
+#dhtmlx-gantt-chart .gantt_task_line.sprint-block .gantt_task_rightside_text,
+#dhtmlx-gantt-chart .gantt_task_line.sprint-block .gantt_side_content.gantt_right {
+    display: none !important;
+}
+
+#dhtmlx-gantt-chart .gantt_task_line.sprint-block .gantt_link_control,
+#dhtmlx-gantt-chart .gantt_task_line.sprint-block .gantt_link_control div,
+#dhtmlx-gantt-chart .gantt_task_line.sprint-block .gantt_link_point {
+    display: none !important;
+    visibility: hidden !important;
+    opacity: 0 !important;
+    pointer-events: none !important;
 }
 
 body.gantt-dark-mode #dhtmlx-gantt-chart .gantt_task_line.sprint-block {
-    --dhx-sprint-cap-color: rgba(232, 214, 245, 0.9);
+    --dhx-sprint-fill-color: #9b59b6;
+    --dhx-sprint-border-color: #8e44ad;
 }
 
 /* Any remaining icon elements that need to be replaced */

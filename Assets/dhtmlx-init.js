@@ -4120,10 +4120,13 @@ function fallbackRefresh() {
     }
     
     // Toolbar event handlers
-    var addTaskBtn = document.getElementById('dhtmlx-add-task');
-    if (addTaskBtn) {
-        addTaskBtn.addEventListener('click', function() {
-            gantt.createTask();
+    var addTaskButtons = document.querySelectorAll('[data-dhtmlx-add-task]');
+    if (addTaskButtons.length) {
+        addTaskButtons.forEach(function(button) {
+            button.addEventListener('click', function(e) {
+                e.preventDefault();
+                gantt.createTask();
+            });
         });
     }
     

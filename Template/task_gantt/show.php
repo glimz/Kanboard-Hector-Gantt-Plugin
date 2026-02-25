@@ -77,7 +77,15 @@ $labels = array(
             </li>
 
             <li>
-                <?= $this->modal->large('plus', t('Add task'), 'TaskCreationController', 'show', array('project_id' => $project['id'])) ?>
+                <button
+                    type="button"
+                    id="dhtmlx-add-task-menu"
+                    class="btn"
+                    data-dhtmlx-add-task="1"
+                    title="<?= t('Add Task') ?>"
+                >
+                    <i class="fa fa-plus"></i> <?= t('Add task') ?>
+                </button>
             </li>
 
             <!-- View buttons (handled by external JS) -->
@@ -90,7 +98,7 @@ $labels = array(
     <div class="dhtmlx-gantt-container">
         <!-- DHtmlX Gantt Toolbar -->
         <div class="dhtmlx-gantt-toolbar">
-            <button id="dhtmlx-add-task" class="btn btn-blue" title="<?= t('Add Task') ?>">
+            <button id="dhtmlx-add-task" class="btn btn-blue" data-dhtmlx-add-task="1" title="<?= t('Add Task') ?>">
                 <i class="fa fa-plus"></i> <?= t('Add Task') ?>
             </button>
 

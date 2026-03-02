@@ -671,6 +671,46 @@ body.gantt-dark-mode .project-header .search .input-addon-field {
     /* No color override */
 }
 
+/* ===== KB_Grid_Dividers: Improve left-grid hover contrast ===== */
+#dhtmlx-gantt-chart {
+    --dhx-gantt-grid-cell-border: 0.5px solid #d0d0d0;
+    --dhx-gantt-grid-row-border: 0.5px solid #d0d0d0;
+}
+
+/* Left grid only: use softer hover so cell separators remain distinguishable */
+#dhtmlx-gantt-chart .gantt_grid_data .gantt_row.gantt_over,
+#dhtmlx-gantt-chart .gantt_grid_data .gantt_row:hover {
+    background-color: #d5d5d5 !important;
+}
+
+#dhtmlx-gantt-chart .gantt_grid_data .gantt_row.gantt_over .gantt_cell,
+#dhtmlx-gantt-chart .gantt_grid_data .gantt_row:hover .gantt_cell {
+    border-right: 0.5px solid #b8b8b8 !important;
+    box-shadow: none !important;
+}
+
+body.gantt-dark-mode #dhtmlx-gantt-chart {
+    --dhx-gantt-grid-cell-border: 0.5px solid #444444;
+    --dhx-gantt-grid-row-border: 0.5px solid #444444;
+}
+
+body.gantt-dark-mode #dhtmlx-gantt-chart .gantt_grid_data .gantt_row.gantt_over,
+body.gantt-dark-mode #dhtmlx-gantt-chart .gantt_grid_data .gantt_row:hover {
+    background-color: #2f2f2f !important;
+}
+
+body.gantt-dark-mode #dhtmlx-gantt-chart .gantt_grid_data .gantt_row.gantt_over .gantt_cell,
+body.gantt-dark-mode #dhtmlx-gantt-chart .gantt_grid_data .gantt_row:hover .gantt_cell {
+    border-right: 0.5px solid #4a4a4a !important;
+    box-shadow: none !important;
+}
+
+/* Dark mode: make timeline row hover clearly visible over alternating day cells */
+body.gantt-dark-mode #dhtmlx-gantt-chart .gantt_data_area .gantt_task_row.gantt_over .gantt_task_cell,
+body.gantt-dark-mode #dhtmlx-gantt-chart .gantt_data_area .gantt_task_row:hover .gantt_task_cell {
+    background-color: #1e1e1e !important;
+}
+
 /* ===== KB_Timeline_Day_Background: Alternate day columns ===== */
 #dhtmlx-gantt-chart .gantt_task_scale .gantt_scale_line .gantt_scale_cell:nth-child(odd) {
     background-color: #ffffff !important;
@@ -702,4 +742,17 @@ body.gantt-dark-mode #dhtmlx-gantt-chart .gantt_task_scale .gantt_scale_line .ga
 
 body.gantt-dark-mode #dhtmlx-gantt-chart .gantt_task_scale .gantt_scale_line .gantt_scale_cell:nth-child(even) {
     background-color: #111111 !important;
+}
+
+/* ===== KB_Dark_Hover_Final: must come after day-striping rules ===== */
+body.gantt-dark-mode #dhtmlx-gantt-chart .gantt_grid_data .gantt_row.gantt_over .gantt_cell,
+body.gantt-dark-mode #dhtmlx-gantt-chart .gantt_grid_data .gantt_row:hover .gantt_cell {
+    background-color: #2f2f2f !important;
+}
+
+body.gantt-dark-mode #dhtmlx-gantt-chart .gantt_task_bg .gantt_task_row.gantt_over .gantt_task_cell,
+body.gantt-dark-mode #dhtmlx-gantt-chart .gantt_task_bg .gantt_task_row:hover .gantt_task_cell,
+body.gantt-dark-mode #dhtmlx-gantt-chart .gantt_data_area .gantt_task_row.gantt_over .gantt_task_cell,
+body.gantt-dark-mode #dhtmlx-gantt-chart .gantt_data_area .gantt_task_row:hover .gantt_task_cell {
+    background-color: #1e1e1e !important;
 }

@@ -1006,14 +1006,6 @@ function initDhtmlxGantt() {
         milestone: "milestone"
     };
     
-
-
-
-
-
-
-    
-    
     // Configure columns
     gantt.config.columns = [
         {name: "text", label: "Task Name", tree: true, width: 200, resize: true},
@@ -1024,6 +1016,20 @@ function initDhtmlxGantt() {
         {name: "add", label: "", width: 44}
     ];
     
+    // ===== KB_Task_Dependencies: Link classes for milestone endpoint tuning =====
+    gantt.templates.link_class = function(link) {
+        if (!link || !gantt.isTaskExists(link.target)) {
+            return "";
+        }
+
+        var targetTask = gantt.getTask(link.target);
+        if (isMilestoneTask(targetTask)) {
+            return "kb-link-target-milestone";
+        }
+
+        return "";
+    };
+
     //new
     gantt.templates.task_class = function(start, end, task) {
         var className = "";
@@ -2244,6 +2250,9 @@ gantt.form_blocks["template"] = {
                 // Remove any text content or before pseudo element
                 arrow.textContent = '';
                 arrow.innerHTML = '';
+
+                var linkNode = arrow.closest('.gantt_task_link');
+                var isTargetMilestoneLink = !!(linkNode && linkNode.classList.contains('kb-link-target-milestone'));
                 
                 // Check if dark mode is active
                 var isDarkMode = document.body.classList.contains('gantt-dark-mode');
@@ -2262,29 +2271,40 @@ gantt.form_blocks["template"] = {
                 arrow.style.setProperty('box-shadow', 'none', 'important');
                 arrow.style.setProperty('filter', 'none', 'important');
                 arrow.style.setProperty('border-image', 'none', 'important');
+                arrow.style.setProperty('transform', 'none', 'important');
+                arrow.style.setProperty('margin', '0', 'important');
                 arrow.style.setProperty('border-style', 'solid', 'important');
                 arrow.style.setProperty('border-top-color', 'transparent', 'important');
                 arrow.style.setProperty('border-right-color', 'transparent', 'important');
                 arrow.style.setProperty('border-bottom-color', 'transparent', 'important');
                 arrow.style.setProperty('border-left-color', 'transparent', 'important');
                 
+                // Keep regular links visually attached; pull milestone-target arrows
+                // back so they stop at the diamond edge instead of the center point.
+                var offset = isTargetMilestoneLink ? 8 : 1;
+
                 // Determine arrow direction and apply correct border with !important
                 if (arrow.classList.contains('gantt_link_arrow_right')) {
                     arrow.style.setProperty('border-width', '7px 0 7px 10px', 'important');
                     arrow.style.setProperty('border-left-color', arrowColor, 'important');
+                    arrow.style.setProperty('transform', 'translateX(' + (isTargetMilestoneLink ? -offset : offset) + 'px)', 'important');
                 } else if (arrow.classList.contains('gantt_link_arrow_left')) {
                     arrow.style.setProperty('border-width', '7px 10px 7px 0', 'important');
                     arrow.style.setProperty('border-right-color', arrowColor, 'important');
+                    arrow.style.setProperty('transform', 'translateX(' + (isTargetMilestoneLink ? offset : -offset) + 'px)', 'important');
                 } else if (arrow.classList.contains('gantt_link_arrow_down')) {
                     arrow.style.setProperty('border-width', '10px 7px 0 7px', 'important');
                     arrow.style.setProperty('border-top-color', arrowColor, 'important');
+                    arrow.style.setProperty('transform', 'translateY(' + (isTargetMilestoneLink ? -offset : offset) + 'px)', 'important');
                 } else if (arrow.classList.contains('gantt_link_arrow_up')) {
                     arrow.style.setProperty('border-width', '0 7px 10px 7px', 'important');
                     arrow.style.setProperty('border-bottom-color', arrowColor, 'important');
+                    arrow.style.setProperty('transform', 'translateY(' + (isTargetMilestoneLink ? offset : -offset) + 'px)', 'important');
                 } else {
                     // Default to right arrow
                     arrow.style.setProperty('border-width', '7px 0 7px 10px', 'important');
                     arrow.style.setProperty('border-left-color', arrowColor, 'important');
+                    arrow.style.setProperty('transform', 'translateX(' + (isTargetMilestoneLink ? -offset : offset) + 'px)', 'important');
                 }
             });
         }

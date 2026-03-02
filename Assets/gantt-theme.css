@@ -1084,16 +1084,21 @@ body.gantt-dark-mode .workload-status {
 /* Dark mode lightbox (create/edit task dialog) */
 body.gantt-dark-mode .gantt_cal_light,
 body.gantt-dark-mode .gantt_cal_light_wide {
-    background: #000000 !important;
-    border: 1px solid #3a3a3a !important;
-    color: #f5f5f5 !important;
+    background: #171c26 !important;
+    border: 1px solid #2d3645 !important;
+    color: #e8edf5 !important;
 }
 
 body.gantt-dark-mode .gantt_cal_lsection,
 body.gantt-dark-mode .gantt_cal_ltitle {
-    background: #000000 !important;
-    color: #f5f5f5 !important;
-    border-color: #3a3a3a !important;
+    background: #171c26 !important;
+    color: #e8edf5 !important;
+    border-color: #2f3a4d !important;
+}
+
+body.gantt-dark-mode .gantt_cal_ltitle {
+    background: #202736 !important;
+    border-bottom: 1px solid #2f3a4d !important;
 }
 
 body.gantt-dark-mode .gantt_cal_ltitle .gantt_time,
@@ -1105,25 +1110,25 @@ body.gantt-dark-mode .gantt_duration_end_date,
 body.gantt-dark-mode .gantt_duration_end_date span,
 body.gantt-dark-mode .gantt_time_selects,
 body.gantt-dark-mode .gantt_time_selects span {
-    color: #f5f5f5 !important;
+    color: #e8edf5 !important;
 }
 
 body.gantt-dark-mode .gantt_cal_ltitle_close_btn,
 body.gantt-dark-mode .dhx_gantt_icon_close {
-    color: #f5f5f5 !important;
-    opacity: 0.8;
+    color: #b7c3d8 !important;
+    opacity: 1;
 }
 
 body.gantt-dark-mode .gantt_cal_light label,
 body.gantt-dark-mode .gantt_cal_light .gantt_cal_lsection,
 body.gantt-dark-mode .gantt_cal_light .gantt_section_title {
-    color: #f5f5f5 !important;
-    background: #000000 !important;
+    color: #e8edf5 !important;
+    background: transparent !important;
 }
 
 body.gantt-dark-mode .gantt_cal_ltext,
 body.gantt-dark-mode .gantt_cal_ltextarea {
-    background: #000000 !important;
+    background: transparent !important;
 }
 
 body.gantt-dark-mode .gantt_cal_ltext textarea,
@@ -1131,39 +1136,100 @@ body.gantt-dark-mode .gantt_cal_ltext select,
 body.gantt-dark-mode .gantt_cal_ltext input,
 body.gantt-dark-mode .gantt_cal_ltextarea textarea,
 body.gantt-dark-mode .gantt_time_selects select {
-    background: #1a1a1a !important;
-    color: #f5f5f5 !important;
-    border: 1px solid #3a3a3a !important;
+    background: #202838 !important;
+    color: #edf2fa !important;
+    border: 1px solid #384457 !important;
+    box-shadow: none !important;
 }
 
 body.gantt-dark-mode .gantt_cal_light .gantt_cal_ltext input::placeholder,
 body.gantt-dark-mode .gantt_cal_light .gantt_cal_ltextarea textarea::placeholder {
-    color: #999999 !important;
+    color: #95a2b8 !important;
 }
 
 body.gantt-dark-mode .gantt_btn_set,
-body.gantt-dark-mode .gantt_btn_set button,
-body.gantt-dark-mode .gantt_save_btn,
-body.gantt-dark-mode .gantt_cancel_btn,
-body.gantt-dark-mode .gantt_delete_btn,
 body.gantt-dark-mode .gantt_delete_btn_set,
 body.gantt-dark-mode .gantt_left_btn_set {
-    background: #000000 !important;
-    color: #f5f5f5 !important;
-    border: 1px solid #000000 !important;
+    background: transparent !important;
+    color: #e8edf5 !important;
+    border: none !important;
 }
 
 body.gantt-dark-mode .gantt_btn_set div,
 body.gantt-dark-mode .gantt_delete_btn_set div {
-    color: #f5f5f5 !important;
+    color: #e8edf5 !important;
+}
+
+/* Footer action buttons: ensure boxed buttons are visible in dark mode */
+body.gantt-dark-mode .gantt_cal_light .gantt_save_btn_set,
+body.gantt-dark-mode .gantt_cal_light .gantt_cancel_btn_set {
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    min-width: 94px !important;
+    height: 34px !important;
+    padding: 0 14px !important;
+    border-radius: 5px !important;
+    box-sizing: border-box !important;
+}
+
+body.gantt-dark-mode .gantt_cal_light .gantt_save_btn_set {
+    background: #5a78f0 !important;
+    color: #ffffff !important;
+    border: 1px solid #5a78f0 !important;
+}
+
+body.gantt-dark-mode .gantt_cal_light .gantt_cancel_btn_set {
+    background: #171c26 !important;
+    color: #aebdff !important;
+    border: 1px solid #5a78f0 !important;
+}
+
+body.gantt-dark-mode .gantt_cal_light .gantt_save_btn_set div,
+body.gantt-dark-mode .gantt_cal_light .gantt_cancel_btn_set div {
+    color: inherit !important;
+}
+
+/* Keep Save/Cancel icon slots hidden (prevents empty boxed segment) */
+body.gantt-dark-mode .gantt_cal_light .gantt_save_btn_set .gantt_save_btn,
+body.gantt-dark-mode .gantt_cal_light .gantt_cancel_btn_set .gantt_cancel_btn,
+body.gantt-dark-mode .gantt_cal_light .gantt_save_btn_set .gantt_btn_inner,
+body.gantt-dark-mode .gantt_cal_light .gantt_cancel_btn_set .gantt_btn_inner {
+    display: none !important;
+}
+
+body.gantt-dark-mode .gantt_delete_btn {
+    background: transparent !important;
+    color: #ff6a7a !important;
+    border: none !important;
+}
+
+body.gantt-dark-mode .gantt_view_kanboard_btn {
+    background: #2f89c7 !important;
+    color: #ffffff !important;
+    border: 1px solid #2f89c7 !important;
 }
 
 body.gantt-dark-mode .gantt_btn_set button:hover,
-body.gantt-dark-mode .gantt_save_btn:hover,
-body.gantt-dark-mode .gantt_cancel_btn:hover,
 body.gantt-dark-mode .gantt_delete_btn:hover {
-    background: #1a1a1a !important;
-    color: #ffffff !important;
+    filter: brightness(1.08);
+}
+
+body.gantt-dark-mode .gantt_cal_light .gantt_save_btn_set:hover {
+    filter: brightness(1.08);
+}
+
+body.gantt-dark-mode .gantt_cal_light .gantt_cancel_btn_set:hover {
+    background: #1d2533 !important;
+}
+
+body.gantt-dark-mode .gantt_cal_light .gantt_time input[type="number"],
+body.gantt-dark-mode .gantt_cal_light .gantt_time .gantt_duration input,
+body.gantt-dark-mode .gantt_cal_light .gantt_duration_inc,
+body.gantt-dark-mode .gantt_cal_light .gantt_duration_dec {
+    background: #202838 !important;
+    color: #edf2fa !important;
+    border: 1px solid #384457 !important;
 }
 
 /* Sprint tasks dropdown - light mode */
@@ -1202,52 +1268,52 @@ body.gantt-dark-mode .gantt_delete_btn:hover {
 /* Sprint tasks dropdown - dark mode */
 body.gantt-dark-mode .sprint-tasks-block,
 body.gantt-dark-mode .sprint-tasks-block input {
-    background: #000000 !important;
-    color: #f5f5f5 !important;
-    border-color: #3a3a3a !important;
+    background: #202838 !important;
+    color: #edf2fa !important;
+    border-color: #384457 !important;
 }
 
 /* Sprint tasks dropdown container - dark mode */
 body.gantt-dark-mode .sprint-tasks-block > div {
-    background: #0d0d0d !important;
-    color: #f5f5f5 !important;
-    border-color: #3a3a3a !important;
+    background: #171c26 !important;
+    color: #edf2fa !important;
+    border-color: #2f3a4d !important;
 }
 
 body.gantt-dark-mode .sprint-tasks-block input::placeholder {
-    color: #999999 !important;
+    color: #95a2b8 !important;
 }
 
 /* Sprint task option - dark mode default */
 body.gantt-dark-mode .sprint-task-option {
     background: transparent !important;
-    color: #f5f5f5 !important;
+    color: #edf2fa !important;
 }
 
 /* Sprint task option - dark mode SELECTED (blue highlight) */
 body.gantt-dark-mode .sprint-task-option.selected {
-    background: #1e3a5f !important;
-    color: #ffffff !important;
+    background: #273b5f !important;
+    color: #eaf1ff !important;
     font-weight: bold !important;
 }
 
 /* Sprint task option - dark mode hover */
 body.gantt-dark-mode .sprint-task-option.hovered {
-    background: #2a2a2a !important;
+    background: #1f2735 !important;
 }
 
 /* Sprint task option - dark mode selected + hover */
 body.gantt-dark-mode .sprint-task-option.selected.hovered {
-    background: #2a4a6f !important;
+    background: #304872 !important;
 }
 
 /* Sprint task badges (selected tasks shown below search) */
 body.gantt-dark-mode .sprint-tasks-block span[style*="background: rgb(33, 150, 243)"],
 body.gantt-dark-mode .sprint-tasks-block span[style*="background:#2196f3"],
 body.gantt-dark-mode .sprint-tasks-block span[style*="background: #2196f3"] {
-    background: #1e3a5f !important;
-    color: #f5f5f5 !important;
-    border: 1px solid #3a5a8f !important;
+    background: #273b5f !important;
+    color: #dbe8ff !important;
+    border: 1px solid #3d5e91 !important;
 }
 
 /* Settings dropdown menu in dark mode */

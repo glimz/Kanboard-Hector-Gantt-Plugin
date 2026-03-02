@@ -436,6 +436,35 @@ body.gantt-dark-mode #dhtmlx-gantt-chart .gantt_task_line.sprint-block {
     content: '•' !important;
     font-size: 16px !important;
 }
+
+/* Lightbox footer actions: suppress fallback bullets for Save/Cancel only */
+.gantt_cal_light .gantt_save_btn::before,
+.gantt_cal_light .gantt_save_btn:before,
+.gantt_cal_light .gantt_cancel_btn::before,
+.gantt_cal_light .gantt_cancel_btn:before,
+.gantt_cal_light .gantt_save_btn_set::before,
+.gantt_cal_light .gantt_save_btn_set:before,
+.gantt_cal_light .gantt_cancel_btn_set::before,
+.gantt_cal_light .gantt_cancel_btn_set:before,
+.gantt_cal_light .gantt_save_btn_set div::before,
+.gantt_cal_light .gantt_save_btn_set div:before,
+.gantt_cal_light .gantt_cancel_btn_set div::before,
+.gantt_cal_light .gantt_cancel_btn_set div:before {
+    content: none !important;
+    display: none !important;
+}
+
+/* Keep Delete marker visible as red "x" in lightbox footer */
+.gantt_cal_light .gantt_delete_btn::before,
+.gantt_cal_light .gantt_delete_btn:before {
+    content: '×' !important;
+    display: inline-block !important;
+    font-family: Arial, sans-serif !important;
+    font-size: 18px !important;
+    line-height: 1 !important;
+    margin-right: 6px !important;
+    color: #df3c4b !important;
+}
 /* ========================================
  * DARK MODE COMPATIBILITY
  * Ensure text is visible in Galaxy/dark themes

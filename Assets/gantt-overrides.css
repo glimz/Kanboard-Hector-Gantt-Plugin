@@ -302,6 +302,14 @@ body.gantt-dark-mode .gantt_link_corner::after {
     box-shadow: 0 0 0 2px rgba(39, 174, 96, 0.2) !important;
 }
 
+body.gantt-dark-mode #dhtmlx-gantt-chart .gantt_task_line.gantt_milestone:not(.workload-available):not(.workload-busy):not(.workload-overloaded),
+body.gantt-dark-mode #dhtmlx-gantt-chart .gantt_task_line.dhtmlx-milestone-marker:not(.workload-available):not(.workload-busy):not(.workload-overloaded) {
+    --dhx-milestone-stroke: #ffffff;
+    background: transparent !important;
+    border-color: #ffffff !important;
+    border: 2px solid #ffffff !important;
+}
+
 /* ===== KB_Sprints_Logic: Sprint filled angled bar + no link endpoints ===== */
 #dhtmlx-gantt-chart .gantt_task_line.sprint-block {
     --dhx-sprint-fill-color: #9b59b6;

@@ -515,6 +515,65 @@ body.gantt-dark-mode #dhtmlx-gantt-chart .gantt_task_line.sprint-block {
     background-color: #fff !important;
 }
 
+/* Lightbox duration control: keep -, value, + aligned and sized consistently */
+.gantt_cal_light .gantt_duration_inputs {
+    display: inline-flex !important;
+    align-items: center !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    gap: 0 !important;
+}
+
+.gantt_cal_light .gantt_duration_inputs .gantt_duration_dec,
+.gantt_cal_light .gantt_duration_inputs .gantt_duration_inc {
+    width: 30px !important;
+    min-width: 30px !important;
+    height: 30px !important;
+    line-height: 28px !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    text-align: center !important;
+    border: 1px solid #b8c3d6 !important;
+    background: #f2f6fc !important;
+    color: #334155 !important;
+    box-sizing: border-box !important;
+}
+
+.gantt_cal_light .gantt_duration_inputs .gantt_duration_value {
+    flex: 1 1 auto !important;
+    width: auto !important;
+    min-width: 0 !important;
+    height: 30px !important;
+    line-height: 28px !important;
+    margin: 0 !important;
+    padding: 0 8px !important;
+    text-align: center !important;
+    border: 1px solid #b8c3d6 !important;
+    box-sizing: border-box !important;
+}
+
+.gantt_cal_light .gantt_duration_inputs .gantt_duration_dec {
+    border-right: 0 !important;
+    border-radius: 4px 0 0 4px !important;
+}
+
+.gantt_cal_light .gantt_duration_inputs .gantt_duration_inc {
+    border-left: 0 !important;
+    border-radius: 0 4px 4px 0 !important;
+}
+
+.gantt_cal_light .gantt_duration_inputs .gantt_duration_value {
+    border-radius: 0 !important;
+}
+
+body.gantt-dark-mode .gantt_cal_light .gantt_duration_inputs .gantt_duration_dec,
+body.gantt-dark-mode .gantt_cal_light .gantt_duration_inputs .gantt_duration_inc,
+body.gantt-dark-mode .gantt_cal_light .gantt_duration_inputs .gantt_duration_value {
+    border-color: #384457 !important;
+    background: #202838 !important;
+    color: #edf2fa !important;
+}
+
 /* Links/dependency arrows - keep visible */
 .gantt_task_link,
 .gantt_line_wrapper {
@@ -673,6 +732,30 @@ body.gantt-dark-mode .project-header .search .input-addon-field {
     color: #333333 !important;
 }
 
+/* Keep project header view links from flipping to black/white on hover (dark mode only) */
+body.gantt-dark-mode .dhtmlx-gantt-page .project-header ul.views li a {
+    transition: background-color 160ms ease, border-color 160ms ease, color 160ms ease, box-shadow 160ms ease !important;
+}
+
+body.gantt-dark-mode .dhtmlx-gantt-page .project-header ul.views li.active a {
+    color: #18c49a !important;
+    background: #22252b !important;
+    border-color: #2f333a !important;
+}
+
+body.gantt-dark-mode .dhtmlx-gantt-page .project-header ul.views li.active a:hover {
+    color: #11a783 !important;
+    background: #1b1e23 !important;
+    border-color: #272b32 !important;
+    box-shadow: inset 0 0 0 1px rgba(17, 167, 131, 0.14) !important;
+}
+
+body.gantt-dark-mode .dhtmlx-gantt-page .project-header ul.views li:not(.active) a:hover {
+    color: #e9edf5 !important;
+    background: #2a2e35 !important;
+    border-color: #3a3f49 !important;
+}
+
 /* Legend note text */
 .dhtmlx-legend-note {
     /* Let theme apply */
@@ -681,6 +764,17 @@ body.gantt-dark-mode .project-header .search .input-addon-field {
 /* No categories message */
 .dhtmlx-no-categories {
     /* Let theme apply */
+}
+
+/* "No categories used in this project." message color */
+body:not(.gantt-dark-mode) .dhtmlx-legend-empty,
+body:not(.gantt-dark-mode) .dhtmlx-no-categories {
+    color: #000000 !important;
+}
+
+body.gantt-dark-mode .dhtmlx-legend-empty,
+body.gantt-dark-mode .dhtmlx-no-categories {
+    color: #ffffff !important;
 }
 
 /* ========================================
@@ -784,4 +878,140 @@ body.gantt-dark-mode #dhtmlx-gantt-chart .gantt_task_bg .gantt_task_row:hover .g
 body.gantt-dark-mode #dhtmlx-gantt-chart .gantt_data_area .gantt_task_row.gantt_over .gantt_task_cell,
 body.gantt-dark-mode #dhtmlx-gantt-chart .gantt_data_area .gantt_task_row:hover .gantt_task_cell {
     background-color: #1e1e1e !important;
+}
+
+/* ===== KB_DarkMode_Controls_Vibrant: Match light-mode control colors + hover motion ===== */
+body.gantt-dark-mode .dhtmlx-menu-inline .btn,
+body.gantt-dark-mode .dhtmlx-gantt-toolbar .btn,
+body.gantt-dark-mode .dhtmlx-gantt-toolbar .dhtmlx-group-select {
+    transition: transform 140ms ease, box-shadow 180ms ease, filter 180ms ease, background-color 180ms ease, border-color 180ms ease !important;
+}
+
+/* Top view mode buttons */
+body.gantt-dark-mode .dhtmlx-menu-inline .btn-dhtmlx-view {
+    background: linear-gradient(180deg, #18c49a 0%, #10ad88 100%) !important;
+    border-color: #0e8f72 !important;
+    color: #ffffff !important;
+}
+
+body.gantt-dark-mode .dhtmlx-menu-inline .btn-dhtmlx-view.active {
+    background: linear-gradient(180deg, #7b96ff 0%, #5778f0 100%) !important;
+    border-color: #4362d9 !important;
+    color: #ffffff !important;
+}
+
+/* Toolbar controls */
+body.gantt-dark-mode .dhtmlx-gantt-toolbar .btn,
+body.gantt-dark-mode .dhtmlx-gantt-toolbar .dhtmlx-group-select {
+    background: linear-gradient(180deg, #18c49a 0%, #10ad88 100%) !important;
+    border-color: #0e8f72 !important;
+    color: #ffffff !important;
+}
+
+/* Keep primary actions blue like light mode */
+body.gantt-dark-mode .dhtmlx-gantt-toolbar #dhtmlx-add-task,
+body.gantt-dark-mode .dhtmlx-gantt-toolbar #dhtmlx-dark-mode-toggle,
+body.gantt-dark-mode .dhtmlx-gantt-toolbar #dhtmlx-toggle-resources.active {
+    background: linear-gradient(180deg, #3c9eff 0%, #237de0 100%) !important;
+    border-color: #1f69bd !important;
+    color: #ffffff !important;
+}
+
+/* Ensure select dropdown text remains legible when opened */
+body.gantt-dark-mode .dhtmlx-gantt-toolbar .dhtmlx-group-select option {
+    color: #101010 !important;
+}
+
+/* Hover animation */
+body.gantt-dark-mode .dhtmlx-menu-inline .btn:hover,
+body.gantt-dark-mode .dhtmlx-gantt-toolbar .btn:hover,
+body.gantt-dark-mode .dhtmlx-gantt-toolbar .dhtmlx-group-select:hover {
+    background: linear-gradient(180deg, #14aa85 0%, #0b8f70 100%) !important;
+    border-color: #0a7a60 !important;
+    color: #ffffff !important;
+    transform: translateY(-1px) !important;
+    box-shadow: 0 6px 14px rgba(0, 0, 0, 0.38), inset 0 0 0 1px rgba(255, 255, 255, 0.1) !important;
+    filter: saturate(1.02) !important;
+}
+
+/* Keep hover as darker blue for primary controls */
+body.gantt-dark-mode .dhtmlx-gantt-toolbar #dhtmlx-add-task:hover,
+body.gantt-dark-mode .dhtmlx-gantt-toolbar #dhtmlx-dark-mode-toggle:hover,
+body.gantt-dark-mode .dhtmlx-gantt-toolbar #dhtmlx-toggle-resources.active:hover {
+    background: linear-gradient(180deg, #2f87da 0%, #1b66be 100%) !important;
+    border-color: #1759a5 !important;
+}
+
+/* Active view button keeps a darker blue-violet hover */
+body.gantt-dark-mode .dhtmlx-menu-inline .btn-dhtmlx-view.active:hover {
+    background: linear-gradient(180deg, #5e78e0 0%, #465fc4 100%) !important;
+    border-color: #3a52b1 !important;
+}
+
+body.gantt-dark-mode .dhtmlx-menu-inline .btn:active,
+body.gantt-dark-mode .dhtmlx-gantt-toolbar .btn:active {
+    transform: translateY(0) !important;
+    box-shadow: 0 2px 7px rgba(0, 0, 0, 0.32), inset 0 0 0 1px rgba(255, 255, 255, 0.08) !important;
+}
+
+/* ===== KB_LightMode_Controls_Vibrant: keep hover as darker same-color ===== */
+body:not(.gantt-dark-mode) .dhtmlx-menu-inline .btn,
+body:not(.gantt-dark-mode) .dhtmlx-gantt-toolbar .btn,
+body:not(.gantt-dark-mode) .dhtmlx-gantt-toolbar .dhtmlx-group-select {
+    transition: transform 140ms ease, box-shadow 180ms ease, filter 180ms ease, background-color 180ms ease, border-color 180ms ease !important;
+}
+
+/* Top view mode buttons */
+body:not(.gantt-dark-mode) .dhtmlx-menu-inline .btn-dhtmlx-view {
+    background: linear-gradient(180deg, #18c49a 0%, #10ad88 100%) !important;
+    border-color: #0e8f72 !important;
+    color: #ffffff !important;
+}
+
+body:not(.gantt-dark-mode) .dhtmlx-menu-inline .btn-dhtmlx-view.active {
+    background: linear-gradient(180deg, #7b96ff 0%, #5778f0 100%) !important;
+    border-color: #4362d9 !important;
+    color: #ffffff !important;
+}
+
+/* Toolbar controls */
+body:not(.gantt-dark-mode) .dhtmlx-gantt-toolbar .btn,
+body:not(.gantt-dark-mode) .dhtmlx-gantt-toolbar .dhtmlx-group-select {
+    background: linear-gradient(180deg, #18c49a 0%, #10ad88 100%) !important;
+    border-color: #0e8f72 !important;
+    color: #ffffff !important;
+}
+
+/* Keep primary actions blue */
+body:not(.gantt-dark-mode) .dhtmlx-gantt-toolbar #dhtmlx-add-task,
+body:not(.gantt-dark-mode) .dhtmlx-gantt-toolbar #dhtmlx-dark-mode-toggle,
+body:not(.gantt-dark-mode) .dhtmlx-gantt-toolbar #dhtmlx-toggle-resources.active {
+    background: linear-gradient(180deg, #3c9eff 0%, #237de0 100%) !important;
+    border-color: #1f69bd !important;
+    color: #ffffff !important;
+}
+
+/* Hover: darker shade of current palette */
+body:not(.gantt-dark-mode) .dhtmlx-menu-inline .btn:hover,
+body:not(.gantt-dark-mode) .dhtmlx-gantt-toolbar .btn:hover,
+body:not(.gantt-dark-mode) .dhtmlx-gantt-toolbar .dhtmlx-group-select:hover {
+    background: linear-gradient(180deg, #14aa85 0%, #0b8f70 100%) !important;
+    border-color: #0a7a60 !important;
+    color: #ffffff !important;
+    transform: translateY(-1px) !important;
+    box-shadow: 0 4px 10px rgba(0, 0, 0, 0.18), inset 0 0 0 1px rgba(255, 255, 255, 0.14) !important;
+}
+
+/* Hover: darker blue for primary controls */
+body:not(.gantt-dark-mode) .dhtmlx-gantt-toolbar #dhtmlx-add-task:hover,
+body:not(.gantt-dark-mode) .dhtmlx-gantt-toolbar #dhtmlx-dark-mode-toggle:hover,
+body:not(.gantt-dark-mode) .dhtmlx-gantt-toolbar #dhtmlx-toggle-resources.active:hover {
+    background: linear-gradient(180deg, #2f87da 0%, #1b66be 100%) !important;
+    border-color: #1759a5 !important;
+}
+
+/* Hover: darker blue-violet for active view button */
+body:not(.gantt-dark-mode) .dhtmlx-menu-inline .btn-dhtmlx-view.active:hover {
+    background: linear-gradient(180deg, #5e78e0 0%, #465fc4 100%) !important;
+    border-color: #3a52b1 !important;
 }

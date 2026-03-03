@@ -76,18 +76,6 @@ $labels = array(
                 ) ?>
             </li>
 
-            <li>
-                <button
-                    type="button"
-                    id="dhtmlx-add-task-menu"
-                    class="btn"
-                    data-dhtmlx-add-task="1"
-                    title="<?= t('Add Task') ?>"
-                >
-                    <i class="fa fa-plus"></i> <?= t('Add task') ?>
-                </button>
-            </li>
-
             <!-- View buttons (handled by external JS) -->
             <li><button type="button" class="btn btn-dhtmlx-view" data-view="Day">Day</button></li>
             <li><button type="button" class="btn btn-dhtmlx-view active" data-view="Week">Week</button></li>

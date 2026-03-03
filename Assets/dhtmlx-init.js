@@ -4253,9 +4253,58 @@ function fallbackRefresh() {
     // ✅ Expand/Collapse toggle button
     var expandToggleBtn = document.getElementById('dhtmlx-expand-toggle');
     if (expandToggleBtn) {
+        function setExpandToggleButtonState(buttonEl, state) {
+            var iconEl = buttonEl.querySelector('i');
+            if (!iconEl) {
+                return;
+            }
+
+            if (state === 'expanded') {
+                buttonEl.setAttribute('data-state', 'expanded');
+                buttonEl.setAttribute('title', 'Collapse All');
+                iconEl.className = 'fa fa-compress';
+            } else {
+                buttonEl.setAttribute('data-state', 'collapsed');
+                buttonEl.setAttribute('title', 'Expand All');
+                iconEl.className = 'fa fa-expand';
+            }
+        }
+
+        function syncExpandToggleButtonState() {
+            var hasParentTasks = false;
+            var allParentsOpen = true;
+
+            gantt.eachTask(function(task) {
+                if (!gantt.hasChild(task.id)) {
+                    return;
+                }
+
+                hasParentTasks = true;
+                var isOpen = (task.$open === true);
+                if (typeof task.$open !== 'boolean') {
+                    isOpen = (task.open !== false);
+                }
+                if (!isOpen) {
+                    allParentsOpen = false;
+                }
+            });
+
+            setExpandToggleButtonState(
+                expandToggleBtn,
+                (hasParentTasks && allParentsOpen) ? 'expanded' : 'collapsed'
+            );
+        }
+
+        // Set correct icon/title after initial data parse.
+        syncExpandToggleButtonState();
+
+        // Keep icon/title aligned with current tree state.
+        gantt.attachEvent("onTaskOpened", syncExpandToggleButtonState);
+        gantt.attachEvent("onTaskClosed", syncExpandToggleButtonState);
+        gantt.attachEvent("onDataRender", syncExpandToggleButtonState);
+
         expandToggleBtn.addEventListener('click', function() {
             var currentState = this.getAttribute('data-state');
-            var icon = this.querySelector('i');
             
             if (currentState === 'collapsed') {
                 // Expand all tasks
@@ -4265,9 +4314,7 @@ function fallbackRefresh() {
                 gantt.render();
                 
                 // Update button to show "Collapse All"
-                this.setAttribute('data-state', 'expanded');
-                this.setAttribute('title', 'Collapse All');
-                icon.className = 'fa fa-compress';
+                setExpandToggleButtonState(this, 'expanded');
                 
             } else {
                 // Collapse all tasks
@@ -4277,9 +4324,7 @@ function fallbackRefresh() {
                 gantt.render();
                 
                 // Update button to show "Expand All"
-                this.setAttribute('data-state', 'collapsed');
-                this.setAttribute('title', 'Expand All');
-                icon.className = 'fa fa-expand';
+                setExpandToggleButtonState(this, 'collapsed');
                 
             }
         });

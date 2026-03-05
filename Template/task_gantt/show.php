@@ -170,73 +170,75 @@ $labels = array(
 
         <!-- Task Information Panel -->
         <div class="dhtmlx-gantt-info">
-            <div class="dhtmlx-info-section">
-                <h3><?= t('Legend') ?></h3>
-                <div class="dhtmlx-legend-two-column">
-                    <!-- Left Column: Task Types -->
-                    <div class="dhtmlx-legend-column">
-                        <strong class="dhtmlx-legend-title">
-                            <?= t('Task Types:') ?>
-                        </strong>
-                        <div class="dhtmlx-legend">
-                            <div class="dhtmlx-legend-item">
+            <div class="dhtmlx-info-section dhtmlx-info-section--legend">
+                <?php
+                // Display categories with their actual Kanboard colors
+                $groups = $groups ?? [];
+                $categoryCount = count($groups);
+                ?>
+                <details class="dhtmlx-legend-panel">
+                    <summary class="dhtmlx-legend-summary">
+                        <span class="dhtmlx-legend-summary-title"><?= t('Legend') ?></span>
+                        <span class="dhtmlx-legend-summary-chips">
+                            <span class="dhtmlx-legend-summary-chip">
                                 <span class="dhtmlx-legend-color dhtmlx-legend-color--milestone"></span>
                                 <span class="dhtmlx-legend-label"><?= t('Milestone') ?></span>
-                            </div>
-                            <div class="dhtmlx-legend-item">
+                            </span>
+                            <span class="dhtmlx-legend-summary-chip">
                                 <span class="dhtmlx-legend-color dhtmlx-legend-color--sprint"></span>
                                 <span class="dhtmlx-legend-label"><?= t('Sprint') ?></span>
+                            </span>
+                            <span class="dhtmlx-legend-summary-chip">
+                                <span class="dhtmlx-legend-color dhtmlx-legend-color--category"></span>
+                                <span class="dhtmlx-legend-label"><?= t('Task Categories:') ?> <?= $categoryCount ?></span>
+                            </span>
+                        </span>
+                    </summary>
+
+                    <div class="dhtmlx-legend-details">
+                        <div class="dhtmlx-legend-group">
+                            <strong class="dhtmlx-legend-title">
+                                <?= t('Task Types:') ?>
+                            </strong>
+                            <div class="dhtmlx-legend dhtmlx-legend--inline">
+                                <div class="dhtmlx-legend-item">
+                                    <span class="dhtmlx-legend-color dhtmlx-legend-color--milestone"></span>
+                                    <span class="dhtmlx-legend-label"><?= t('Milestone') ?></span>
+                                </div>
+                                <div class="dhtmlx-legend-item">
+                                    <span class="dhtmlx-legend-color dhtmlx-legend-color--sprint"></span>
+                                    <span class="dhtmlx-legend-label"><?= t('Sprint') ?></span>
+                                </div>
                             </div>
+                        </div>
+
+                        <div class="dhtmlx-legend-group">
+                            <strong class="dhtmlx-legend-title">
+                                <?= t('Task Categories:') ?>
+                            </strong>
+                            <?php if (!empty($groups)): ?>
+                                <div class="dhtmlx-legend dhtmlx-legend--inline dhtmlx-legend--categories">
+                                    <?php foreach ($groups as $category): ?>
+                                        <?php
+                                        // Use actual Kanboard category color (passed from controller)
+                                        $categoryColor = isset($category['color']) && !empty($category['color']) ? $category['color'] : '#bdc3c7';
+                                        ?>
+                                        <div class="dhtmlx-legend-item">
+                                            <span class="dhtmlx-legend-color dhtmlx-legend-color--category"
+                                                  data-color="<?= $this->text->e($categoryColor) ?>">
+                                            </span>
+                                            <span class="dhtmlx-legend-label"><?= $this->text->e($category['name']) ?></span>
+                                        </div>
+                                    <?php endforeach; ?>
+                                </div>
+                            <?php else: ?>
+                                <div class="dhtmlx-legend-empty">
+                                    ℹ️ <?= t('No categories used in this project.') ?>
+                                </div>
+                            <?php endif; ?>
                         </div>
                     </div>
-                    
-                    <!-- Right Column: Task Categories (with auto-columns if > 5 categories) -->
-                    <?php
-                    // Display categories with their actual Kanboard colors
-                    $groups = $groups ?? [];  // Note: $groups var contains categories now
-                    
-                    if (!empty($groups)):
-                        // ✅ Split categories into chunks of 5 for multiple columns
-                        $groupChunks = array_chunk($groups, 5);
-                        
-                        foreach ($groupChunks as $chunkIndex => $chunk):
-                    ?>
-                        <div class="dhtmlx-legend-column">
-                            <?php if ($chunkIndex === 0): ?>
-                                <strong class="dhtmlx-legend-title">
-                                    <?= t('Task Categories:') ?>
-                                </strong>
-                            <?php else: ?>
-                                <strong class="dhtmlx-legend-title dhtmlx-legend-title--spacer">
-                                    &nbsp;
-                                </strong>
-                            <?php endif; ?>
-                            <div class="dhtmlx-legend">
-                                <?php foreach ($chunk as $category): ?>
-                                    <?php 
-                                    // ✅ Use actual Kanboard category color (passed from controller)
-                                    $categoryColor = isset($category['color']) && !empty($category['color']) ? $category['color'] : '#bdc3c7';
-                                    ?>
-                                    <div class="dhtmlx-legend-item">
-                                        <span class="dhtmlx-legend-color dhtmlx-legend-color--category"
-                                              data-color="<?= $this->text->e($categoryColor) ?>">
-                                        </span>
-                                        <span class="dhtmlx-legend-label"><?= $this->text->e($category['name']) ?></span>
-                                    </div>
-                                <?php endforeach; ?>
-                            </div>
-                        </div>
-                    <?php 
-                        endforeach;
-                    else: 
-                    ?>
-                        <div class="dhtmlx-legend-column">
-                            <div class="dhtmlx-legend-empty">
-                                ℹ️ <?= t('No categories used in this project.') ?>
-                            </div>
-                        </div>
-                    <?php endif; ?>
-                </div>
+                </details>
             </div>
         </div>
 

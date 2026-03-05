@@ -54,13 +54,15 @@
     font-weight: bold !important;
 }
 
-/* Delete button - replace icon with "×" */
+/* Delete button - replace icon with bin */
 .gantt_delete_btn::before,
 .gantt_delete_btn:before {
-    content: '×' !important;
-    font-family: Arial, sans-serif !important;
-    font-size: 20px !important;
-    font-weight: bold !important;
+    content: '\E74D' !important;
+    display: inline-block !important;
+    font-family: "Segoe MDL2 Assets", "Segoe Fluent Icons", Arial, sans-serif !important;
+    font-size: 15px !important;
+    line-height: 1 !important;
+    font-weight: normal !important;
 }
 
 /* Sort icons - replace with arrows */
@@ -454,16 +456,68 @@ body.gantt-dark-mode #dhtmlx-gantt-chart .gantt_task_line.sprint-block {
     display: none !important;
 }
 
-/* Keep Delete marker visible as red "x" in lightbox footer */
-.gantt_cal_light .gantt_delete_btn::before,
-.gantt_cal_light .gantt_delete_btn:before {
-    content: '×' !important;
-    display: inline-block !important;
-    font-family: Arial, sans-serif !important;
-    font-size: 18px !important;
+/* Lightbox top-right close control: show explicit "x" icon (CSP-safe). */
+.gantt_cal_light .gantt_cal_ltitle_close_btn,
+.gantt_cal_light .dhx_gantt_icon_close {
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    width: 28px !important;
+    height: 28px !important;
     line-height: 1 !important;
+    background-image: none !important;
+    box-shadow: none !important;
+    text-decoration: none !important;
+}
+
+.gantt_cal_light .gantt_cal_ltitle_close_btn::before,
+.gantt_cal_light .gantt_cal_ltitle_close_btn:before,
+.gantt_cal_light .dhx_gantt_icon_close::before,
+.gantt_cal_light .dhx_gantt_icon_close:before {
+    content: '×' !important;
+    display: block !important;
+    font-family: Arial, sans-serif !important;
+    font-size: 22px !important;
+    line-height: 1 !important;
+    font-weight: bold !important;
+    color: #000 !important;
+    text-decoration: none !important;
+}
+
+body.gantt-dark-mode .gantt_cal_light .gantt_cal_ltitle_close_btn::before,
+body.gantt-dark-mode .gantt_cal_light .gantt_cal_ltitle_close_btn:before,
+body.gantt-dark-mode .gantt_cal_light .dhx_gantt_icon_close::before,
+body.gantt-dark-mode .gantt_cal_light .dhx_gantt_icon_close:before,
+:root[data-gantt-theme="dark"] .gantt_cal_light .gantt_cal_ltitle_close_btn::before,
+:root[data-gantt-theme="dark"] .gantt_cal_light .gantt_cal_ltitle_close_btn:before,
+:root[data-gantt-theme="dark"] .gantt_cal_light .dhx_gantt_icon_close::before,
+:root[data-gantt-theme="dark"] .gantt_cal_light .dhx_gantt_icon_close:before {
+    color: #fff !important;
+}
+
+/* Keep Delete marker visible as red bin icon in lightbox footer */
+.gantt_cal_light .gantt_delete_btn::before,
+.gantt_cal_light .gantt_delete_btn:before,
+.gantt_cal_light .gantt_delete_btn_set .gantt_delete_btn::before,
+.gantt_cal_light .gantt_delete_btn_set .gantt_delete_btn:before {
+    content: '\E74D' !important;
+    display: inline-block !important;
+    font-family: "Segoe MDL2 Assets", "Segoe Fluent Icons", Arial, sans-serif !important;
+    font-size: 15px !important;
+    line-height: 1 !important;
+    vertical-align: middle !important;
+    width: 1em !important;
+    text-align: center !important;
     margin-right: 6px !important;
     color: #df3c4b !important;
+}
+
+.gantt_cal_light .gantt_delete_btn,
+.gantt_cal_light .gantt_delete_btn_set .gantt_delete_btn {
+    display: inline-flex !important;
+    align-items: center !important;
+    background-image: none !important;
+    text-decoration: none !important;
 }
 /* ========================================
  * DARK MODE COMPATIBILITY
@@ -657,17 +711,190 @@ label.dhtmlx-toggle {
  * Remove hardcoded colors to let theme apply
  * ======================================== */
 
-/* Legend section and all text within - NO color overrides */
-.dhtmlx-gantt-info,
-.dhtmlx-info-section,
-.dhtmlx-info-section h3,
-.dhtmlx-legend-two-column,
-.dhtmlx-legend-column,
-.dhtmlx-legend-column strong,
-.dhtmlx-legend-column span,
-.dhtmlx-legend-item,
-.dhtmlx-legend-item span {
-    /* Let theme colors apply naturally - don't override */
+/* Compact legend redesign: collapsed summary + expandable details */
+.dhtmlx-gantt-info {
+    padding: 6px 10px !important;
+    gap: 8px !important;
+    max-height: 220px !important;
+}
+
+.dhtmlx-info-section--legend {
+    width: 100%;
+}
+
+.dhtmlx-legend-panel {
+    width: 100%;
+    margin: 0;
+    border: 1px solid rgba(0, 0, 0, 0.12);
+    border-radius: 6px;
+    background: rgba(0, 0, 0, 0.02);
+}
+
+.dhtmlx-legend-summary {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 6px 8px;
+    cursor: pointer;
+    list-style: none;
+    user-select: none;
+}
+
+.dhtmlx-legend-summary::-webkit-details-marker {
+    display: none;
+}
+
+.dhtmlx-legend-summary::marker {
+    content: '';
+}
+
+.dhtmlx-legend-panel > .dhtmlx-legend-summary::after {
+    content: '▾';
+    margin-left: auto;
+    font-size: 10px;
+    opacity: 0.75;
+}
+
+.dhtmlx-legend-panel[open] > .dhtmlx-legend-summary::after {
+    transform: rotate(180deg);
+}
+
+.dhtmlx-legend-summary-title {
+    font-size: 12px;
+    font-weight: 700;
+    white-space: nowrap;
+}
+
+.dhtmlx-legend-summary-chips {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+    overflow: hidden;
+}
+
+.dhtmlx-legend-summary-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    border-radius: 999px;
+    padding: 2px 7px;
+    background: rgba(0, 0, 0, 0.06);
+    white-space: nowrap;
+    min-width: 0;
+}
+
+.dhtmlx-legend-summary-chip .dhtmlx-legend-label {
+    font-size: 11px;
+}
+
+.dhtmlx-legend-details {
+    display: grid;
+    gap: 8px;
+    padding: 0 8px 8px;
+    border-top: 1px solid rgba(0, 0, 0, 0.1);
+}
+
+.dhtmlx-legend-group {
+    display: grid;
+    gap: 5px;
+}
+
+.dhtmlx-legend-title {
+    margin: 0 !important;
+    font-size: 10px !important;
+    letter-spacing: 0.03em;
+    text-transform: uppercase;
+}
+
+.dhtmlx-legend--inline {
+    display: flex !important;
+    flex-wrap: wrap;
+    gap: 4px 12px !important;
+}
+
+.dhtmlx-legend--categories {
+    max-height: 92px;
+    overflow: auto;
+    padding-right: 2px;
+}
+
+.dhtmlx-legend-item {
+    gap: 6px !important;
+    margin-bottom: 0 !important;
+    min-height: 18px;
+}
+
+.dhtmlx-legend-color {
+    width: 10px !important;
+    height: 10px !important;
+    min-width: 10px !important;
+    min-height: 10px !important;
+    border-radius: 2px !important;
+}
+
+.dhtmlx-legend-label {
+    font-size: 12px;
+    line-height: 1.2;
+}
+
+.dhtmlx-legend-empty {
+    padding: 5px 7px !important;
+    font-size: 11px !important;
+}
+
+body.gantt-dark-mode .dhtmlx-legend-panel {
+    border-color: #3a3a3a;
+    background: rgba(255, 255, 255, 0.02);
+}
+
+body.gantt-dark-mode .dhtmlx-legend-summary-chip {
+    background: rgba(255, 255, 255, 0.08);
+}
+
+body.gantt-dark-mode .dhtmlx-legend-details {
+    border-top-color: #3a3a3a;
+}
+
+@media (max-width: 768px) {
+    .dhtmlx-gantt-info {
+        padding: 6px 8px !important;
+    }
+
+    .dhtmlx-legend-summary-chips {
+        gap: 4px;
+    }
+
+    .dhtmlx-legend-summary-chip {
+        padding: 2px 6px;
+    }
+
+    .dhtmlx-legend-summary-chip:last-child {
+        display: none;
+    }
+}
+
+/* Legend text colors: force black in light mode, white in dark mode */
+body:not(.gantt-dark-mode) .dhtmlx-info-section--legend,
+body:not(.gantt-dark-mode) .dhtmlx-info-section--legend .dhtmlx-legend-summary-title,
+body:not(.gantt-dark-mode) .dhtmlx-info-section--legend .dhtmlx-legend-title,
+body:not(.gantt-dark-mode) .dhtmlx-info-section--legend .dhtmlx-legend-label,
+body:not(.gantt-dark-mode) .dhtmlx-info-section--legend .dhtmlx-legend-empty,
+body:not(.gantt-dark-mode) .dhtmlx-info-section--legend .dhtmlx-legend-note,
+body:not(.gantt-dark-mode) .dhtmlx-info-section--legend .dhtmlx-no-categories,
+body:not(.gantt-dark-mode) .dhtmlx-info-section--legend .dhtmlx-legend-summary::after {
+    color: #000000 !important;
+}
+
+body.gantt-dark-mode .dhtmlx-info-section--legend,
+body.gantt-dark-mode .dhtmlx-info-section--legend .dhtmlx-legend-summary-title,
+body.gantt-dark-mode .dhtmlx-info-section--legend .dhtmlx-legend-title,
+body.gantt-dark-mode .dhtmlx-info-section--legend .dhtmlx-legend-label,
+body.gantt-dark-mode .dhtmlx-info-section--legend .dhtmlx-legend-empty,
+body.gantt-dark-mode .dhtmlx-info-section--legend .dhtmlx-legend-note,
+body.gantt-dark-mode .dhtmlx-info-section--legend .dhtmlx-no-categories,
+body.gantt-dark-mode .dhtmlx-info-section--legend .dhtmlx-legend-summary::after {
+    color: #ffffff !important;
 }
 
 /* Legend headers (Task Types, Task Categories) */
@@ -675,13 +902,13 @@ label.dhtmlx-toggle {
     /* No opacity override */
 }
 
-/* Match light-mode project view tabs in dark mode by overriding view CSS variables. */
+/* Dark mode project view tab palette (keep dark colors). */
 body.gantt-dark-mode .project-header {
-    --views-background-color: #fafafa !important;
-    --views-border-color: #dddddd !important;
-    --views-active-color: #000000 !important;
-    --color-light: #999999 !important;
-    --color-primary: #333333 !important;
+    --views-background-color: #1a1a1a !important;
+    --views-border-color: #2f333a !important;
+    --views-active-color: #18c49a !important;
+    --color-light: #b7bcc6 !important;
+    --color-primary: #f0f3f8 !important;
 }
 
 body.gantt-dark-mode .project-header ul.views li a {
@@ -732,28 +959,39 @@ body.gantt-dark-mode .project-header .search .input-addon-field {
     color: #333333 !important;
 }
 
-/* Keep project header view links from flipping to black/white on hover (dark mode only) */
-body.gantt-dark-mode .dhtmlx-gantt-page .project-header ul.views li a {
-    transition: background-color 160ms ease, border-color 160ms ease, color 160ms ease, box-shadow 160ms ease !important;
+/* Project header tabs in dark mode: mimic light-mode interaction exactly. */
+body.gantt-dark-mode .project-header ul.views li {
+    background: var(--views-background-color) !important;
+    border-color: var(--views-border-color) !important;
 }
 
-body.gantt-dark-mode .dhtmlx-gantt-page .project-header ul.views li.active a {
-    color: #18c49a !important;
-    background: #22252b !important;
-    border-color: #2f333a !important;
+body.gantt-dark-mode .project-header ul.views li a {
+    background: transparent !important;
+    color: var(--color-light) !important;
+    text-decoration: none !important;
+    box-shadow: none !important;
+    outline: none !important;
 }
 
-body.gantt-dark-mode .dhtmlx-gantt-page .project-header ul.views li.active a:hover {
-    color: #11a783 !important;
-    background: #1b1e23 !important;
-    border-color: #272b32 !important;
-    box-shadow: inset 0 0 0 1px rgba(17, 167, 131, 0.14) !important;
+body.gantt-dark-mode .project-header ul.views li a:hover,
+body.gantt-dark-mode .project-header ul.views li a:focus,
+body.gantt-dark-mode .project-header ul.views li a:focus-visible {
+    background: transparent !important;
+    color: var(--color-primary) !important;
+    text-decoration: none !important;
+    box-shadow: none !important;
+    outline: none !important;
 }
 
-body.gantt-dark-mode .dhtmlx-gantt-page .project-header ul.views li:not(.active) a:hover {
-    color: #e9edf5 !important;
-    background: #2a2e35 !important;
-    border-color: #3a3f49 !important;
+body.gantt-dark-mode .project-header ul.views li.active a,
+body.gantt-dark-mode .project-header ul.views li.active a:hover,
+body.gantt-dark-mode .project-header ul.views li.active a:focus,
+body.gantt-dark-mode .project-header ul.views li.active a:focus-visible {
+    color: var(--views-active-color) !important;
+    font-weight: 700 !important;
+    text-decoration: none !important;
+    background: transparent !important;
+    box-shadow: none !important;
 }
 
 /* Legend note text */
@@ -781,11 +1019,52 @@ body.gantt-dark-mode .dhtmlx-no-categories {
  * WORKLOAD PANEL - DARK MODE
  * ======================================== */
 
+/* Workload panel text in light mode: force dark text for readability */
+body:not(.gantt-dark-mode) #workload-panel,
+body:not(.gantt-dark-mode) #workload-content,
+body:not(.gantt-dark-mode) .workload-content,
+body:not(.gantt-dark-mode) .workload-header,
+body:not(.gantt-dark-mode) .workload-header h4,
+body:not(.gantt-dark-mode) .workload-table,
+body:not(.gantt-dark-mode) .workload-table th,
+body:not(.gantt-dark-mode) .workload-table td,
+body:not(.gantt-dark-mode) .workload-loading,
+body:not(.gantt-dark-mode) .workload-task-list,
+body:not(.gantt-dark-mode) .workload-task-item,
+body:not(.gantt-dark-mode) .workload-badge,
+body:not(.gantt-dark-mode) .workload-empty-state {
+    color: #000000 !important;
+}
+
+/* Keep workload status/badge text dark in light mode (panel only). */
+body:not(.gantt-dark-mode) #workload-content .workload-available,
+body:not(.gantt-dark-mode) #workload-content .workload-busy,
+body:not(.gantt-dark-mode) #workload-content .workload-overloaded {
+    color: #000000 !important;
+}
+
+body:not(.gantt-dark-mode) .workload-empty-state {
+    text-align: center;
+    padding: 20px;
+}
+
 /* Workload panel text - let theme apply */
 .workload-header h4,
 .workload-loading,
 .workload-task-list {
     /* No color override */
+}
+
+/* Dark mode: keep workload panel labels clean (no task-bar borders on text/badges). */
+body.gantt-dark-mode #workload-content .workload-available,
+body.gantt-dark-mode #workload-content .workload-busy,
+body.gantt-dark-mode #workload-content .workload-overloaded,
+body.gantt-dark-mode #workload-content .workload-badge.workload-available,
+body.gantt-dark-mode #workload-content .workload-badge.workload-busy,
+body.gantt-dark-mode #workload-content .workload-badge.workload-overloaded {
+    border: 0 !important;
+    border-width: 0 !important;
+    box-shadow: none !important;
 }
 
 /* Stats in workload view - let theme apply */

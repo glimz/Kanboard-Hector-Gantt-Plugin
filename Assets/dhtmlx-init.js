@@ -2902,7 +2902,7 @@ function updateWorkloadPanel(tasks, resources) {
     var workloadEntries = Object.values(workloadMap);
     
     if (workloadEntries.length === 0) {
-        html += '<tr><td colspan="4" style="text-align: center; padding: 20px; color: #999;">No tasks assigned</td></tr>';
+        html += '<tr><td colspan="4" class="workload-empty-state">No tasks assigned</td></tr>';
     } else {
         workloadEntries.forEach(function(person) {
             var badgeClass = 'workload-available';

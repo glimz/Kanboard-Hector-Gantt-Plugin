@@ -19,7 +19,7 @@
  *
  * KB_Interactive_Schedule
  *   - Toolbar buttons and settings dropdown that connect to toggles
- *     in the JS (move dependencies, show progress, busyness borders).
+ *     in the JS (move dependencies, busyness borders).
  *
  * See KB_COMMENT_TABLE.md for a full description of the KB_* tags
  * used across this plugin.
@@ -116,10 +116,6 @@ $labels = array(
                     <label class="dhtmlx-settings-item">
                         <input type="checkbox" id="move-dependencies-toggle">
                         <span><?= t('Move dependencies with task') ?></span>
-                    </label>
-                    <label class="dhtmlx-settings-item">
-                        <input type="checkbox" id="show-progress-toggle" checked>
-                        <span><?= t('Show progress bars') ?></span>
                     </label>
                     <label class="dhtmlx-settings-item">
                         <input type="checkbox" id="show-busyness-toggle" checked>

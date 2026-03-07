@@ -3,6 +3,7 @@
 namespace Kanboard\Plugin\DhtmlGantt\Controller;
 
 use Kanboard\Controller\BaseController;
+use Kanboard\Model\TaskModel;
 
 /**
  * Project Gantt Controller
@@ -18,6 +19,7 @@ class ProjectGanttController extends BaseController
     public function show()
     {
         $project = $this->getProject();
+        $this->migrateProjectNormalPriorityToMedium((int) $project['id']);
         $pluginId = $this->getPluginId();
         
         $this->response->html($this->helper->layout->project($pluginId.':project_gantt/show', array(
@@ -32,6 +34,7 @@ class ProjectGanttController extends BaseController
     public function tasks()
     {
         $project = $this->getProject();
+        $this->migrateProjectNormalPriorityToMedium((int) $project['id']);
         
         // Get all tasks for the project
         $tasks = $this->taskFinderModel->getAll($project['id']);
@@ -105,5 +108,17 @@ class ProjectGanttController extends BaseController
     private function getPluginId(): string
     {
         return basename(dirname(__DIR__));
+    }
+
+    private function migrateProjectNormalPriorityToMedium(int $projectId): void
+    {
+        if ($projectId <= 0) {
+            return;
+        }
+
+        $this->db->table(TaskModel::TABLE)
+            ->eq('project_id', $projectId)
+            ->eq('priority', 0)
+            ->update(array('priority' => 2));
     }
 }

@@ -40,7 +40,6 @@ return array(
     'High' => 'High',
     'Medium' => 'Medium',
     'Low' => 'Low',
-    'Normal' => 'Normal',
     
     // Messages
     'Task created successfully' => 'Task created successfully',

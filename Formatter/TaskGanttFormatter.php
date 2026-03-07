@@ -419,7 +419,7 @@ class TaskGanttFormatter extends BaseFormatter implements FormatterInterface
             case 3: return 'high';
             case 2: return 'medium';
             case 1: return 'low';
-            default: return 'normal';
+            default: return 'medium';
         }
     }
 
@@ -442,7 +442,7 @@ class TaskGanttFormatter extends BaseFormatter implements FormatterInterface
             case 3: return '#e74c3c'; // High priority - red
             case 2: return '#f39c12'; // Medium priority - orange  
             case 1: return '#3498db'; // Low priority - blue
-            default: return '#95a5a6'; // Normal - gray
+            default: return '#f39c12'; // Legacy fallback - medium
         }
     }
 

@@ -356,7 +356,8 @@ body.gantt-dark-mode #dhtmlx-gantt-chart .gantt_task_line.dhtmlx-milestone-marke
     border: none !important;
     border-radius: 0 !important;
     box-shadow: none !important;
-    overflow: hidden !important;
+    /* Keep resize handles reachable at bar edges. */
+    overflow: visible !important;
     clip-path: none !important;
 }
 
@@ -397,6 +398,10 @@ body.gantt-dark-mode #dhtmlx-gantt-chart .gantt_task_line.dhtmlx-milestone-marke
 #dhtmlx-gantt-chart .gantt_task_line.sprint-block .gantt_task_progress,
 #dhtmlx-gantt-chart .gantt_task_line.sprint-block .gantt_task_progress_drag {
     display: none !important;
+}
+
+#dhtmlx-gantt-chart .gantt_task_line.sprint-block .gantt_task_drag {
+    display: block !important;
 }
 
 #dhtmlx-gantt-chart .gantt_task_line.sprint-block .gantt_task_content,

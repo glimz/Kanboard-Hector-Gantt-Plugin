@@ -43,6 +43,7 @@ class TaskGanttController extends BaseController
     public function show()
     {
         $project = $this->getProject();
+        $this->migrateProjectNormalPriorityToMedium((int) $project['id']);
 
         if (isset($_GET['search'])) {
             $search = $this->helper->projectHeader->getSearchQuery($project);
@@ -110,6 +111,7 @@ class TaskGanttController extends BaseController
     public function getData()
     {
         $project = $this->getProject();
+        $this->migrateProjectNormalPriorityToMedium((int) $project['id']);
 
         if (isset($_GET['search'])) {
             $search = $this->helper->projectHeader->getSearchQuery($project);
@@ -202,9 +204,9 @@ class TaskGanttController extends BaseController
         if (isset($changes['priority'])) {
             $priorityMap = array(
                 'low' => 1,
-                'normal' => 0,
                 'medium' => 2,
-                'high' => 3
+                'high' => 3,
+                'normal' => 2, // Legacy client value: treat as medium
             );
             if (isset($priorityMap[$changes['priority']])) {
                 $values['priority'] = $priorityMap[$changes['priority']];
@@ -233,13 +235,23 @@ class TaskGanttController extends BaseController
             $values['category_id'] = (int) $changes['category_id'];
         }
         
+        // Validate sprint child tasks and normalize IDs.
+        $hasChildTasksPayload = array_key_exists('child_tasks', $changes);
+        $newChildIds = $hasChildTasksPayload ? $this->normalizeChildTaskIds($changes['child_tasks']) : array();
+
+        if ($currentTaskType === 'sprint') {
+            if ((isset($changes['task_type']) && $changes['task_type'] === 'sprint' && count($newChildIds) === 0)
+                || ($hasChildTasksPayload && count($newChildIds) === 0)) {
+                return $this->response->json(array(
+                    'result' => 'error',
+                    'message' => 'Sprint must contain at least one task'
+                ), 400);
+            }
+        }
+        
         // ✅ FIX: Only handle sprint child_tasks if task is ALREADY a sprint
         // Don't auto-convert tasks to sprints just because child_tasks array is sent!
-        $hasChildTasksPayload = isset($changes['child_tasks']) && is_array($changes['child_tasks']);
-        
         if ($hasChildTasksPayload && $currentTaskType === 'sprint') {
-            $newChildIds = is_array($changes['child_tasks']) ? $changes['child_tasks'] : array();
-            $newChildIds = array_values(array_unique(array_map('intval', $newChildIds)));
             
             // Get existing child task IDs
             $existingChildIds = $this->getExistingChildIds($task_id);
@@ -266,13 +278,13 @@ class TaskGanttController extends BaseController
             }
         }
         
-        // ✅ Handle progress updates (store in metadata)
-        if (isset($changes['progress'])) {
-            $progress = (float) $changes['progress'];
-            // Convert 0-1 range to 0-100 for storage
-            $progressPercent = round($progress * 100);
-            $this->taskMetadataModel->save($task_id, array('gantt_progress' => $progressPercent));
-        }
+        // Progress persistence intentionally disabled.
+        // if (isset($changes['progress'])) {
+        //     $progress = (float) $changes['progress'];
+        //     // Convert 0-1 range to 0-100 for storage
+        //     $progressPercent = round($progress * 100);
+        //     $this->taskMetadataModel->save($task_id, array('gantt_progress' => $progressPercent));
+        // }
         
         // ✅ Handle group and sprint updates from Gantt (if present)
         if (isset($changes['group_id'])) {
@@ -317,14 +329,23 @@ class TaskGanttController extends BaseController
         
         // Debug logging
 
+        $createdTaskType = isset($data['task_type']) && $data['task_type'] !== '' ? $data['task_type'] : 'task';
+        $childTaskIds = $this->normalizeChildTaskIds($data['child_tasks'] ?? array());
+        if ($createdTaskType === 'sprint' && count($childTaskIds) === 0) {
+            return $this->response->json(array(
+                'result' => 'error',
+                'message' => 'Sprint must contain at least one task'
+            ), 400);
+        }
+
         // Map priority from string to integer
-        $priority = 0; // default to normal
+        $priority = 2; // default to medium
         if (isset($data['priority'])) {
             $priorityMap = array(
                 'low' => 1,
-                'normal' => 0,
                 'medium' => 2,
-                'high' => 3
+                'high' => 3,
+                'normal' => 2, // Legacy client value: treat as medium
             );
             if (isset($priorityMap[$data['priority']])) {
                 $priority = $priorityMap[$data['priority']];
@@ -350,7 +371,6 @@ class TaskGanttController extends BaseController
             }
 
             // Handle task_type metadata (task, milestone, sprint)
-            $createdTaskType = isset($data['task_type']) && $data['task_type'] !== '' ? $data['task_type'] : 'task';
             $this->taskMetadataModel->save($task_id, array('task_type' => $createdTaskType));
 
             if (isset($data['sprint_id'])) {
@@ -362,11 +382,10 @@ class TaskGanttController extends BaseController
             }
 
             // If sprint, create parent-child links immediately
-            if ($createdTaskType === 'sprint' && !empty($data['child_tasks']) && is_array($data['child_tasks'])) {
+            if ($createdTaskType === 'sprint') {
                 $linkId = $this->getLinkIdFromConfig('dhtmlgantt_link_parent_id', 'is a parent of');
                 if ($linkId) {
-                    $childIds = array_values(array_unique(array_map('intval', $data['child_tasks'])));
-                    foreach ($childIds as $childId) {
+                    foreach ($childTaskIds as $childId) {
                         if ($childId > 0) {
                             $this->taskLinkModel->create($task_id, $childId, $linkId);
                         }
@@ -1115,6 +1134,34 @@ class TaskGanttController extends BaseController
         
         // Return unique categories
         return array_values($categoryIds);
+    }
+
+    private function normalizeChildTaskIds($rawChildTasks): array
+    {
+        if (is_string($rawChildTasks) && trim($rawChildTasks) !== '') {
+            $rawChildTasks = explode(',', $rawChildTasks);
+        }
+
+        if (!is_array($rawChildTasks)) {
+            return array();
+        }
+
+        $childIds = array_values(array_unique(array_map('intval', $rawChildTasks)));
+        return array_values(array_filter($childIds, function ($id) {
+            return $id > 0;
+        }));
+    }
+
+    private function migrateProjectNormalPriorityToMedium(int $projectId): void
+    {
+        if ($projectId <= 0) {
+            return;
+        }
+
+        $this->db->table(TaskModel::TABLE)
+            ->eq('project_id', $projectId)
+            ->eq('priority', 0)
+            ->update(array('priority' => 2));
     }
 
     private function getDefaultSearchQuery(): string

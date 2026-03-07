@@ -325,18 +325,11 @@ function setupSprintSelector(retryCount) {
     };
 
     var selectContainer = sprintSelect.closest('.gantt_cal_ltext') || sprintSelect.parentElement;
-    if (selectContainer && !selectContainer.querySelector('.gantt-sprint-create-link')) {
-        var createWrapper = document.createElement('div');
-        createWrapper.className = 'gantt-sprint-create-link';
-        var link = document.createElement('a');
-        link.href = 'javascript:void(0)';
-        link.textContent = 'Create sprint';
-        link.addEventListener('click', function(evt) {
-            evt.preventDefault();
-            beginInlineSprintCreation();
-        });
-        createWrapper.appendChild(link);
-        selectContainer.appendChild(createWrapper);
+    if (selectContainer) {
+        var existingCreateLink = selectContainer.querySelector('.gantt-sprint-create-link');
+        if (existingCreateLink && existingCreateLink.parentNode) {
+            existingCreateLink.parentNode.removeChild(existingCreateLink);
+        }
     }
 }
 
@@ -391,12 +384,12 @@ function captureInlineTaskSnapshot(task) {
         category_id: task.category_id,
         task_type: task.task_type,
         type: task.type,
-        is_milestone: !!task.is_milestone,
+        is_milestone: hasMilestoneFlag(task.is_milestone),
         child_tasks: (task.child_tasks || []).slice(),
         assignee: task.assignee,
         parent: task.parent || 0,
         color: task.color,
-        progress: task.progress || 0,
+        // progress: task.progress || 0,
         sprint_id: task.sprint_id || 0
     };
 }
@@ -418,7 +411,7 @@ function restoreInlineTaskSnapshot(snapshot) {
         child_tasks: (snapshot.child_tasks || []).slice(),
         assignee: snapshot.assignee,
         color: snapshot.color,
-        progress: snapshot.progress || 0,
+        // progress: snapshot.progress || 0,
         sprint_id: snapshot.sprint_id || 0
     };
     if (snapshot.end_date) {
@@ -642,11 +635,23 @@ function isSprintTask(task) {
     return task.task_type === 'sprint' || task.type === 'project';
 }
 
+function hasMilestoneFlag(value) {
+    return value === true || value === 1 || value === '1' || value === 'true';
+}
+
+function hasReadonlyFlag(value) {
+    return value === true || value === 1 || value === '1' || value === 'true';
+}
+
 function isMilestoneTask(task) {
     if (!task) {
         return false;
     }
-    return task.task_type === 'milestone' || task.type === 'milestone' || !!task.is_milestone;
+    // task_type is the source of truth; ignore stale milestone flags on regular/sprint tasks.
+    if (task.task_type === 'task' || task.task_type === 'sprint') {
+        return false;
+    }
+    return task.task_type === 'milestone' || task.type === 'milestone' || hasMilestoneFlag(task.is_milestone);
 }
 
 function normalizeMilestoneTask(task) {
@@ -983,6 +988,12 @@ function initDhtmlxGantt() {
     // Ensure grid is visible
     gantt.config.grid_width = 400;
     gantt.config.show_grid = true;
+    gantt.config.drag_resize = true;
+    gantt.config.drag_move = true;
+    gantt.config.drag_project = true;
+    gantt.config.readonly = false;
+    // Hard override: ignore backend readonly field for drag/edit gating.
+    gantt.config.readonly_property = "__kb_force_not_readonly__";
     
     // Enable plugins
     gantt.plugins({
@@ -1011,7 +1022,7 @@ function initDhtmlxGantt() {
         {name: "text", label: "Task Name", tree: true, width: 200, resize: true},
         {name: "start_date", label: "Start Date", align: "center", width: 100, resize: true},
         {name: "duration", label: "Duration", align: "center", width: 60, resize: true},
-        {name: "progress", label: "Progress", align: "center", width: 80, resize: true},
+        // {name: "progress", label: "Progress", align: "center", width: 80, resize: true},
         {name: "priority", label: "Priority", align: "center", width: 80, resize: true},
         {name: "add", label: "", width: 44}
     ];
@@ -1045,7 +1056,7 @@ function initDhtmlxGantt() {
             className += "dhtmlx-priority-" + task.priority + " ";
         }
         
-        if (task.readonly) {
+        if (hasReadonlyFlag(task.readonly) && isMilestoneTask(task)) {
             className += "dhtmlx-readonly ";
         }
         
@@ -1060,12 +1071,9 @@ function initDhtmlxGantt() {
         return className;
     };
     
-    // Progress template
+    // Progress template (disabled)
     gantt.templates.progress_text = function(start, end, task) {
-        if (isMilestoneTask(task)) {
-            return "";
-        }
-        return "<span>" + Math.round(task.progress * 100) + "% </span>";
+        return "";
     };
     
     // Task text template - keep native milestone diamond without bar text
@@ -1112,7 +1120,7 @@ function initDhtmlxGantt() {
         html += "<b>Assigned to:</b> " + assigneeLabel + "<br/>";
         html += "<b>Start:</b> " + gantt.templates.tooltip_date_format(start) + "<br/>";
         html += "<b>End:</b> " + gantt.templates.tooltip_date_format(end) + "<br/>";
-        html += "<b>Progress:</b> " + Math.round(task.progress * 100) + "%";
+        // html += "<b>Progress:</b> " + Math.round(task.progress * 100) + "%";
         
         // Preserve the \"View in Kanboard\" link behavior from Assets/gantt.js
         if (task.link) {
@@ -1195,7 +1203,6 @@ gantt.config.lightbox.sections = [
     {name: "sprint", height: 22, map_to: "sprint_id", type: "select", options: []},
     {name: "priority", height: 22, map_to: "priority", type: "select", options: [
         {key: "low", label: "Low"},
-        {key: "normal", label: "Normal"},
         {key: "medium", label: "Medium"},
         {key: "high", label: "High"}
     ]},
@@ -1218,12 +1225,12 @@ gantt.attachEvent("onBeforeLightbox", function(id) {
     // Check if this is a new task (temporary ID) or existing task
     var isNewTask = (typeof id === 'string' && id.toString().indexOf('$') === 0) || 
                     (typeof id === 'number' && id < 0) ||
-                    !task.id || task.id === id; // DHtmlX uses $ prefix or negative IDs for new tasks
+                    (typeof id === 'string' && id.toString().indexOf('new_') === 0); // DHtmlX uses temp IDs for unsaved tasks
     
     
-    // Set default priority to "normal" if not already set
-    if (!task.priority) {
-        task.priority = "normal";
+    // Normalize legacy "normal" priority to "medium".
+    if (!task.priority || task.priority === "normal") {
+        task.priority = "medium";
     }
     
     // Set default owner_id to 0 (unassigned) if not set
@@ -1293,7 +1300,7 @@ var lightboxObserver = new MutationObserver(function(mutations) {
                     if (selectedId && gantt.isTaskExists(selectedId)) {
                         var selectedTask = gantt.getTask(selectedId);
                         if (selectedTask) {
-                            if (selectedTask.is_milestone || selectedTask.task_type === 'milestone') {
+                            if (hasMilestoneFlag(selectedTask.is_milestone) || selectedTask.task_type === 'milestone') {
                                 node.classList.add('gantt-milestone-type');
                             } else {
                                 node.classList.remove('gantt-milestone-type');
@@ -1383,7 +1390,7 @@ function setupLightboxFieldToggle(retryCount) {
     } else if (task) {
         if (task.task_type) {
             desiredType = task.task_type;
-        } else if (task.is_milestone) {
+        } else if (hasMilestoneFlag(task.is_milestone)) {
             desiredType = 'milestone';
         } else if (task.type === 'project') {
             desiredType = 'sprint';
@@ -1434,6 +1441,12 @@ function setupLightboxFieldToggle(retryCount) {
         // Hide/show Priority section (select with title="priority")
         var prioritySelect = lightbox.querySelector('select[title="priority"]');
         if (prioritySelect) {
+            if (!task.priority || task.priority === 'normal') {
+                task.priority = 'medium';
+            }
+            if (!prioritySelect.value || prioritySelect.value === 'normal') {
+                prioritySelect.value = task.priority;
+            }
             var prContent = prioritySelect.closest('.gantt_cal_ltext') || prioritySelect.parentElement;
             var prLabel = prContent && prContent.previousElementSibling && prContent.previousElementSibling.classList && prContent.previousElementSibling.classList.contains('gantt_cal_lsection') ? prContent.previousElementSibling : null;
             if (prContent) prContent.style.display = isMilestone ? 'none' : '';
@@ -1595,7 +1608,7 @@ function setupCascadingAssignmentDropdowns(retryCount) {
             var selectedCategoryId = parseInt(this.value, 10) || 0;
             if (task) {
                 task.category_id = selectedCategoryId;
-                if (!task.is_milestone && task.task_type !== 'sprint') {
+                if (!hasMilestoneFlag(task.is_milestone) && task.task_type !== 'sprint') {
                     task.color = getCategoryColorHex(selectedCategoryId);
                     gantt.refreshTask(task.id);
                 }
@@ -1716,6 +1729,24 @@ gantt.attachEvent("onLightboxSave", function(id, task, is_new) {
         if (section && section.getValue) {
             task.child_tasks = section.getValue(); 
         }
+
+        // Validation: sprint must include at least one real child task.
+        var sprintChildrenRaw = task.child_tasks;
+        var sprintChildren = [];
+        if (Array.isArray(sprintChildrenRaw)) {
+            sprintChildren = sprintChildrenRaw;
+        } else if (typeof sprintChildrenRaw === 'string' && sprintChildrenRaw.trim() !== '') {
+            sprintChildren = sprintChildrenRaw.split(',');
+        }
+        sprintChildren = sprintChildren
+            .map(function(childId) { return parseInt(childId, 10) || 0; })
+            .filter(function(childId) { return childId > 0; });
+        task.child_tasks = sprintChildren;
+        if (sprintChildren.length === 0) {
+            alert('Error: Sprint must contain at least one task. Please select tasks from the "Tasks" section.');
+            console.error('Validation failed: Sprint must contain at least one task');
+            return false;
+        }
     }
 
     // Ensure owner_id is integer and update assignee label
@@ -1786,7 +1817,7 @@ gantt.attachEvent("onLightboxSave", function(id, task, is_new) {
         var sprintText = task.text;
         var sprintOwnerId = task.owner_id || 0;
         var sprintCategoryId = task.category_id || 0;
-        var sprintPriority = task.priority || 'normal';
+        var sprintPriority = task.priority || 'medium';
         var sprintChildTasks = task.child_tasks || [];
         
         // Try to get fresh values from lightbox sections
@@ -1805,7 +1836,7 @@ gantt.attachEvent("onLightboxSave", function(id, task, is_new) {
             }
             var prioritySection = gantt.getLightboxSection("priority");
             if (prioritySection && prioritySection.getValue) {
-                sprintPriority = prioritySection.getValue() || 'normal';
+                sprintPriority = prioritySection.getValue() || 'medium';
             }
             var tasksSection = gantt.getLightboxSection("tasks");
             if (tasksSection && tasksSection.getValue) {
@@ -2386,9 +2417,13 @@ gantt.form_blocks["template"] = {
         
         // ✅ SETUP TOGGLE FOR MOVE DEPENDENCIES WITH TASK
         setupMoveDependenciesToggle();
-        
-        // ✅ SETUP TOGGLE FOR SHOW PROGRESS BARS
-        setupShowProgressToggle();
+
+        // Progress visibility is locked OFF.
+        enforceProgressAlwaysOff();
+        gantt.attachEvent("onBeforeGanttRender", function() {
+            enforceProgressAlwaysOff();
+            return true;
+        });
         
         // ✅ MANUAL DEPENDENCY MOVEMENT (GPL version doesn't have auto-scheduling)
         setupManualDependencyMovement();
@@ -2402,6 +2437,45 @@ gantt.form_blocks["template"] = {
 
 // Global variable to track toggle state
 var moveDependenciesEnabled = false;
+var progressVisibilityLocked = false;
+
+function enforceProgressAlwaysOff() {
+    try {
+        localStorage.removeItem('ganttShowProgress');
+        localStorage.removeItem('showProgress');
+    } catch (storageErr) {
+        // Ignore storage access errors
+    }
+
+    if (typeof gantt === 'undefined' || !gantt || !gantt.config) {
+        return;
+    }
+
+    if (!progressVisibilityLocked) {
+        var descriptor = Object.getOwnPropertyDescriptor(gantt.config, 'show_progress');
+        if (!descriptor || descriptor.configurable !== false) {
+            try {
+                Object.defineProperty(gantt.config, 'show_progress', {
+                    configurable: false,
+                    enumerable: true,
+                    get: function() { return false; },
+                    set: function(_) {
+                        // Progress visibility is intentionally locked off.
+                    }
+                });
+            } catch (lockErr) {
+                // If locking fails, fallback to forced assignment below.
+            }
+        }
+        progressVisibilityLocked = true;
+    }
+
+    try {
+        gantt.config.show_progress = false;
+    } catch (assignErr) {
+        // Getter-only lock already active.
+    }
+}
 
 /**
  * ✅ SETUP MOVE DEPENDENCIES TOGGLE
@@ -2436,49 +2510,6 @@ function setupMoveDependenciesToggle() {
                     : '⏸️ OFF: Dependent tasks will stay in place',
                 type: moveDependenciesEnabled ? 'info' : 'warning',
                 expire: 3000
-            });
-        }
-        
-    });
-    
-}
-
-/**
- * ✅ SETUP SHOW PROGRESS TOGGLE
- * Controls whether progress bars are visible on tasks
- */
-function setupShowProgressToggle() {
-    var toggleEl = document.getElementById('show-progress-toggle');
-    if (!toggleEl) {
-        console.warn('Show progress toggle not found');
-        return;
-    }
-    
-    // Restore saved preference from localStorage (default: ON)
-    var savedPref = localStorage.getItem('showProgress');
-    var showProgress = savedPref !== null ? savedPref === 'true' : true; // Default: ON
-    toggleEl.checked = showProgress;
-    
-    // Apply initial state
-    gantt.config.show_progress = showProgress;
-    
-    // Handle toggle changes
-    toggleEl.addEventListener('change', function(e) {
-        showProgress = e.target.checked;
-        localStorage.setItem('showProgress', showProgress);
-        gantt.config.show_progress = showProgress;
-        
-        // Re-render to apply changes
-        gantt.render();
-        
-        // Show feedback message
-        if (typeof gantt.message === 'function') {
-            gantt.message({
-                text: showProgress 
-                    ? '✅ Progress bars shown' 
-                    : '⏸️ Progress bars hidden',
-                type: 'info',
-                expire: 2000
             });
         }
         
@@ -2711,7 +2742,11 @@ function normalizeTask(task) {
     }
 
     var i18n = getGanttI18n();
-    var isMilestone = task.task_type === 'milestone' || task.type === 'milestone' || !!task.is_milestone;
+    var explicitTaskType = (task.task_type || '').toString();
+    var isMilestone = explicitTaskType === 'milestone' || task.type === 'milestone' || hasMilestoneFlag(task.is_milestone);
+    if (explicitTaskType === 'task' || explicitTaskType === 'sprint') {
+        isMilestone = false;
+    }
     var duration = parseInt(task.duration, 10);
     if (isMilestone) {
         duration = 0;
@@ -2748,9 +2783,16 @@ function normalizeTask(task) {
         normalized.parent = 0;
     }
 
-    normalized.task_type = task.task_type || (isMilestone ? 'milestone' : 'task');
-    normalized.type = task.type || (normalized.task_type === 'sprint' ? 'project' : (isMilestone ? 'milestone' : 'task'));
-    normalized.is_milestone = isMilestone || normalized.task_type === 'milestone';
+    normalized.task_type = explicitTaskType || (isMilestone ? 'milestone' : 'task');
+    if (normalized.task_type !== 'task' && normalized.task_type !== 'milestone' && normalized.task_type !== 'sprint') {
+        normalized.task_type = isMilestone ? 'milestone' : 'task';
+    }
+    normalized.type = normalized.task_type === 'sprint' ? 'project' : (normalized.task_type === 'milestone' ? 'milestone' : 'task');
+    normalized.is_milestone = normalized.task_type === 'milestone';
+    normalized.priority = task.priority || 'medium';
+    if (normalized.priority === 'normal') {
+        normalized.priority = 'medium';
+    }
 
     if (normalized.is_milestone) {
         normalized.task_type = 'milestone';
@@ -2766,6 +2808,8 @@ function normalizeTask(task) {
 
     if (normalized.owner_id === undefined || normalized.owner_id === null) normalized.owner_id = 0;
     if (normalized.category_id === undefined || normalized.category_id === null) normalized.category_id = 0;
+    // Hard override: non-milestone tasks are always editable/resizable.
+    normalized.readonly = normalized.is_milestone;
 
     return normalized;
 }
@@ -3358,14 +3402,14 @@ function setupGanttEventHandlers() {
                         text: task.text,
                         start_date: formattedStartDate,
                         end_date: formattedEndDate,
-                        priority: task.priority || 'normal',
+                        priority: task.priority || 'medium',
                         owner_id: task.owner_id || 0,
                         category_id: task.category_id || 0,
                         task_type: task.task_type || 'task',
                         color: task.color || null,
                         child_tasks: task.child_tasks || [],
-                        is_milestone: task.is_milestone ? 1 : 0,
-                        progress: task.progress || 0,
+                        is_milestone: hasMilestoneFlag(task.is_milestone) ? 1 : 0,
+                        // progress: task.progress || 0,
                         sprint_id: task.sprint_id || 0
                     })
                 })
@@ -3427,13 +3471,13 @@ function setupGanttEventHandlers() {
                     text: task.text,
                     start_date: formattedStartDate,
                     end_date: formattedEndDate,
-                    priority: task.priority || 'normal',
+                    priority: task.priority || 'medium',
                     owner_id: task.owner_id || 0,
                     category_id: task.category_id || 0,  // ✅ FIX: Include category_id
                     task_type: task.task_type || 'task',
                     child_tasks: task.child_tasks || [],
                     color: task.color || null,
-                    is_milestone: task.is_milestone ? 1 : 0,
+                    is_milestone: hasMilestoneFlag(task.is_milestone) ? 1 : 0,
                     sprint_id: task.sprint_id || 0
                 })
             })
@@ -3595,8 +3639,8 @@ function setupGanttEventHandlers() {
                 task_type: task.task_type || 'task',
                 color: task.color || null,
                 child_tasks: task.child_tasks || [],
-                is_milestone: task.is_milestone ? 1 : 0,
-                progress: task.progress || 0,
+                is_milestone: hasMilestoneFlag(task.is_milestone) ? 1 : 0,
+                // progress: task.progress || 0,
                 sprint_id: sprintIdToSave
             };
             
@@ -3763,14 +3807,14 @@ function setupGanttEventHandlers() {
                             start_date: new Date(childTask.start_date),
                             end_date: new Date(childTask.end_date),
                             duration: childTask.duration,
-                            progress: childTask.progress || 0,
+                            // progress: childTask.progress || 0,
                             priority: childTask.priority,
                             owner_id: childTask.owner_id,
                             category_id: childTask.category_id,
                             task_type: childTask.task_type,
                             color: childTask.color,
                             assignee: childTask.assignee,
-                            is_milestone: childTask.is_milestone
+                            is_milestone: hasMilestoneFlag(childTask.is_milestone)
                         });
                     }
                 });
@@ -3827,14 +3871,14 @@ function setupGanttEventHandlers() {
                                         text: childTask.text,
                                         start_date: formattedStartDate,
                                         end_date: formattedEndDate,
-                                        priority: childTask.priority || 'normal',
+                                        priority: childTask.priority || 'medium',
                                         owner_id: childTask.owner_id || 0,
                                         category_id: childTask.category_id || 0,
                                         task_type: childTask.task_type || 'task',
                                         color: childTask.color || null,
                                         child_tasks: [],
-                                        is_milestone: childTask.is_milestone ? 1 : 0,
-                                        progress: childTask.progress || 0,
+                                        is_milestone: hasMilestoneFlag(childTask.is_milestone) ? 1 : 0,
+                                        // progress: childTask.progress || 0,
                                         sprint_id: 0  // Clear the sprint assignment
                                     })
                                 })
@@ -3881,14 +3925,14 @@ function setupGanttEventHandlers() {
                             start_date: taskData.start_date,
                             end_date: taskData.end_date,
                             duration: taskData.duration,
-                            progress: taskData.progress,
+                            // progress: taskData.progress,
                             priority: taskData.priority,
                             owner_id: taskData.owner_id,
                             category_id: taskData.category_id,
                             task_type: taskData.task_type,
                             color: taskData.color,
                             assignee: taskData.assignee,
-                            is_milestone: taskData.is_milestone,
+                            is_milestone: hasMilestoneFlag(taskData.is_milestone),
                             sprint_id: 0,
                             parent: 0,
                             type: 'task'
@@ -4416,12 +4460,10 @@ function fallbackRefresh() {
         
         // Initialize settings from localStorage
         var moveDepsToggle = document.getElementById('move-dependencies-toggle');
-        var showProgressToggle = document.getElementById('show-progress-toggle');
         var showBusynessToggle = document.getElementById('show-busyness-toggle');
         
-        // Load saved states from localStorage (defaults: move=false, progress=true, busyness=true)
+        // Load saved states from localStorage (defaults: move=false, busyness=true)
         var savedMoveDeps = localStorage.getItem('ganttMoveDependencies');
-        var savedProgress = localStorage.getItem('ganttShowProgress');
         var savedBusyness = localStorage.getItem('ganttShowBusyness');
         
         if (moveDepsToggle) {
@@ -4431,10 +4473,8 @@ function fallbackRefresh() {
             gantt.config.auto_scheduling_compatibility = moveDepsToggle.checked;
         }
         
-        if (showProgressToggle) {
-            showProgressToggle.checked = savedProgress !== 'false'; // Default true
-            gantt.config.show_progress = showProgressToggle.checked;
-        }
+        // Progress visibility is locked OFF.
+        enforceProgressAlwaysOff();
         
         if (showBusynessToggle) {
             showBusynessToggle.checked = savedBusyness !== 'false'; // Default true
@@ -4455,15 +4495,6 @@ function fallbackRefresh() {
                 gantt.config.auto_scheduling_strict = this.checked;
                 gantt.config.auto_scheduling_compatibility = this.checked;
                 localStorage.setItem('ganttMoveDependencies', this.checked);
-            });
-        }
-        
-        // Handle Show Progress toggle
-        if (showProgressToggle) {
-            showProgressToggle.addEventListener('change', function() {
-                gantt.config.show_progress = this.checked;
-                localStorage.setItem('ganttShowProgress', this.checked);
-                gantt.render();
             });
         }
         
@@ -4612,7 +4643,7 @@ function groupByAssignee() {
                 assignee: task.assignee,
                 task_type: task.task_type,
                 type: task.type,
-                is_milestone: !!task.is_milestone
+                is_milestone: hasMilestoneFlag(task.is_milestone)
             });
         });
     }
@@ -4706,7 +4737,7 @@ function groupByUserGroup() {
                 group: task.group,
                 task_type: task.task_type,
                 type: task.type,
-                is_milestone: !!task.is_milestone
+                is_milestone: hasMilestoneFlag(task.is_milestone)
             });
         });
     }
@@ -4800,7 +4831,7 @@ function groupBySprint() {
                 parent: sprint.id,
                 task_type: task.task_type,
                 type: task.type,
-                is_milestone: !!task.is_milestone
+                is_milestone: hasMilestoneFlag(task.is_milestone)
             });
         });
     }
@@ -4834,7 +4865,7 @@ function groupBySprint() {
                 parent: noSprintGroupId,
                 task_type: task.task_type,
                 type: task.type,
-                is_milestone: !!task.is_milestone
+                is_milestone: hasMilestoneFlag(task.is_milestone)
             });
         });
     }

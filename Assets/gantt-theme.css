@@ -17,15 +17,9 @@
  * contain only Kanboard-specific overrides and theme styling.
  */
 
-/* Hide Type field by default to prevent flash - will be shown only for new tasks */
+/* Keep Type field visible in lightbox (needed to create Sprint/Milestone). */
 .gantt_cal_light .gantt_cal_lsection:has(+ .gantt_cal_ltext select[title="type"]),
 .gantt_cal_light .gantt_cal_ltext:has(select[title="type"]) {
-    display: none !important;
-}
-
-/* Show Type field for new tasks (class added dynamically) */
-.gantt_cal_light.gantt-new-task .gantt_cal_lsection:has(+ .gantt_cal_ltext select[title="type"]),
-.gantt_cal_light.gantt-new-task .gantt_cal_ltext:has(select[title="type"]) {
     display: block !important;
 }
 
@@ -409,6 +403,7 @@ body.gantt-dark-mode .gantt-sprint-create-link a {
     margin-left: 4px;
     line-height: 1;
     vertical-align: middle;
+    pointer-events: none;
 }
 
 /* Right side content element used by DHTMLX */
@@ -421,6 +416,7 @@ body.gantt-dark-mode .gantt-sprint-create-link a {
     height: 100%;
     margin-left: 4px !important;
     padding-left: 4px !important;
+    pointer-events: none;
 }
 /* Progress bar styling - make more transparent */
 .gantt_task_progress_drag {
@@ -439,8 +435,14 @@ body.gantt-dark-mode .gantt-sprint-create-link a {
 /* Hover effects for better interaction */
 .gantt_task_line:hover .gantt_task_content {
     color: #1a252f !important;
-    transform: scale(1.02);
-    transition: all 0.2s ease;
+    transform: none !important;
+    transition: color 0.2s ease;
+}
+
+/* Keep resize handles above custom task content styling. */
+#dhtmlx-gantt-chart .gantt_task_line .gantt_task_drag {
+    z-index: 5;
+    pointer-events: auto;
 }
 
 .gantt_task_line:hover .gantt_task_rightside_text {
@@ -467,6 +469,7 @@ body.gantt-dark-mode .gantt-sprint-create-link a {
     padding: 0 6px;
     min-width: 0;
     text-align: center;
+    pointer-events: none;
 }
 
 /* Task selection highlighting */

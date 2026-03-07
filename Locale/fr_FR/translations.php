@@ -43,8 +43,6 @@ return array(
     'High' => 'Elevee',
     'Medium' => 'Moyenne',
     'Low' => 'Faible',
-    'Normal' => 'Normale',
-    'Normal Priority' => 'Priorite normale',
     'Medium Priority' => 'Priorite moyenne',
     'High Priority' => 'Priorite elevee',
 

@@ -97,12 +97,14 @@ class Plugin extends Base
         // 3) Page-level JS for config/project screens
         $this->hook->on('template:layout:js',  array('template' => 'plugins/'.$pluginId.'/Assets/gantt-project.js'));
         $this->hook->on('template:layout:js',  array('template' => 'plugins/'.$pluginId.'/Assets/gantt-config.js'));
+        $this->hook->on('template:layout:js',  array('template' => 'plugins/'.$pluginId.'/Assets/board-category-borders.js'));
 
         // 4) Kanboard-specific theme styling (lightbox, workload, dark mode base)
         $this->hook->on('template:layout:css', array('template' => 'plugins/'.$pluginId.'/Assets/gantt-theme.css'));
 
         // 5) UI layout and non-vendor styling for plugin screens
         $this->hook->on('template:layout:css', array('template' => 'plugins/'.$pluginId.'/Assets/gantt-ui.css'));
+        $this->hook->on('template:layout:css', array('template' => 'plugins/'.$pluginId.'/Assets/board-category-borders.css'));
 
         // 6) Final overrides / CSP fixes (icon replacements, arrow heads, must load last)
         $this->hook->on('template:layout:css', array('template' => 'plugins/'.$pluginId.'/Assets/gantt-overrides.css'));

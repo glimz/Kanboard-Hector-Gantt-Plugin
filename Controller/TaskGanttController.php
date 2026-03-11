@@ -1053,8 +1053,8 @@ class TaskGanttController extends BaseController
                 }
             }
             
-            // ✅ Get project CATEGORIES (not user groups!)
-            $categories = $this->getProjectGroups($project['id']);  // This already returns categories
+            // ✅ Get all project categories so newly created categories appear in Add Task immediately
+            $categories = $this->getAllProjectCategories($project['id']);
             $formattedGroups = array();
             
             // Add "No Category" option
@@ -1070,6 +1070,7 @@ class TaskGanttController extends BaseController
                     'key' => (int)$category['id'],
                     'label' => $category['name'],
                     'color' => isset($category['color']) && $category['color'] !== '' ? $category['color'] : '#bdc3c7',
+                    'border' => isset($category['border']) && $category['border'] !== '' ? $category['border'] : (isset($category['color']) && $category['color'] !== '' ? $category['color'] : '#bdc3c7'),
                 );
             }
             
@@ -1086,6 +1087,30 @@ class TaskGanttController extends BaseController
                 'message' => $e->getMessage()
             ), 500);
         }
+    }
+
+    /**
+     * Get all project categories with resolved Kanboard colors.
+     *
+     * @access private
+     * @param  int $project_id
+     * @return array
+     */
+    private function getAllProjectCategories($project_id)
+    {
+        $categories = $this->categoryModel->getAll($project_id);
+
+        if (empty($categories)) {
+            return array();
+        }
+
+        $result = array();
+
+        foreach ($categories as $category) {
+            $result[] = $this->applyCategoryColor($category);
+        }
+
+        return $result;
     }
 
     /**
@@ -1111,21 +1136,8 @@ class TaskGanttController extends BaseController
             if (!empty($task['category_id'])) {
                 $category = $this->categoryModel->getById($task['category_id']);
                 if ($category) {
-                    // ✅ FIX: Get the actual Kanboard color for this category with better error handling
-                    $category['color'] = '#bdc3c7'; // Default gray fallback
-                    
-                    if (!empty($category['color_id'])) {
-                        $colorProps = $this->colorModel->getColorProperties($category['color_id']);
-                        if ($colorProps && isset($colorProps['background']) && !empty($colorProps['background'])) {
-                            $category['color'] = $colorProps['background'];
-                        }
-                    }
-                    
-                    // ✅ Ensure color is always set (never empty/null)
-                    if (empty($category['color'])) {
-                        $category['color'] = '#bdc3c7';
-                    }
-                    
+                    $category = $this->applyCategoryColor($category);
+
                     // Use category ID as key to avoid duplicates
                     $categoryIds[$category['id']] = $category;
                 }
@@ -1134,6 +1146,38 @@ class TaskGanttController extends BaseController
         
         // Return unique categories
         return array_values($categoryIds);
+    }
+
+    /**
+     * Resolve category color to a stable hex value expected by the frontend.
+     *
+     * @access private
+     * @param  array $category
+     * @return array
+     */
+    private function applyCategoryColor(array $category)
+    {
+        $category['color'] = '#bdc3c7';
+        $category['border'] = '#95a5a6';
+
+        if (!empty($category['color_id'])) {
+            $colorProps = $this->colorModel->getColorProperties($category['color_id']);
+            if ($colorProps && isset($colorProps['background']) && !empty($colorProps['background'])) {
+                $category['color'] = $colorProps['background'];
+            }
+            if ($colorProps && isset($colorProps['border']) && !empty($colorProps['border'])) {
+                $category['border'] = $colorProps['border'];
+            }
+        }
+
+        if (empty($category['color'])) {
+            $category['color'] = '#bdc3c7';
+        }
+        if (empty($category['border'])) {
+            $category['border'] = $category['color'];
+        }
+
+        return $category;
     }
 
     private function normalizeChildTaskIds($rawChildTasks): array

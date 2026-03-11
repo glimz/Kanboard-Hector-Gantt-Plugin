@@ -1,0 +1,11 @@
+/* Board view: align task card border with assigned category color */
+#board .task-board.dhtmlx-category-border {
+    border-color: var(--dhtmlx-category-border-color) !important;
+    border-width: 2px !important;
+}
+
+/* No category: use neutral border instead of task color default (yellow) */
+#board .task-board.dhtmlx-category-border-none {
+    border-color: #8a8f98 !important;
+    border-width: 2px !important;
+}

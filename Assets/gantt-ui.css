@@ -51,6 +51,14 @@
     font-size: 13px;
     min-width: 120px;
     max-width: 150px;
+    color: #000;
+    background: #fff;
+}
+
+#dhtmlx-group-by option,
+.dhtmlx-group-select option {
+    color: #000;
+    background: #fff;
 }
 
 .dhtmlx-gantt-chart {
@@ -145,6 +153,27 @@
     margin: 0;
     font-size: 14px;
     font-weight: bold;
+}
+
+.workload-threshold-legend {
+    margin-top: 8px;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px 12px;
+    font-size: 12px;
+}
+
+.workload-threshold-item {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    color: rgba(0,0,0,0.75);
+}
+
+.workload-threshold-item .workload-badge {
+    min-width: 34px;
+    padding: 2px 8px;
+    font-size: 11px;
 }
 
 .workload-content {

@@ -654,6 +654,10 @@ function isMilestoneTask(task) {
     return task.task_type === 'milestone' || task.type === 'milestone' || hasMilestoneFlag(task.is_milestone);
 }
 
+function getMilestoneThemeColor() {
+    return document.body.classList.contains('gantt-dark-mode') ? '#ffffff' : '#27ae60';
+}
+
 function normalizeMilestoneTask(task) {
     if (!task || !isMilestoneTask(task)) {
         return;
@@ -661,7 +665,7 @@ function normalizeMilestoneTask(task) {
     task.task_type = 'milestone';
     task.type = 'milestone';
     task.is_milestone = true;
-    task.color = '#27ae60';
+    task.color = getMilestoneThemeColor();
     if (task.start_date) {
         task.end_date = new Date(task.start_date);
     }
@@ -1743,7 +1747,14 @@ gantt.attachEvent("onLightboxSave", function(id, task, is_new) {
             .filter(function(childId) { return childId > 0; });
         task.child_tasks = sprintChildren;
         if (sprintChildren.length === 0) {
-            alert('Error: Sprint must contain at least one task. Please select tasks from the "Tasks" section.');
+            var sprintValidationMessage = 'Sprint must contain at least one task. Please select tasks from the "Tasks" section.';
+            if (typeof window.singleToast === 'function') {
+                window.singleToast(sprintValidationMessage);
+            } else if (typeof gantt !== 'undefined' && typeof gantt.message === 'function') {
+                gantt.message({ type: "warning", text: sprintValidationMessage, expire: 1500 });
+            } else {
+                alert('Error: ' + sprintValidationMessage);
+            }
             console.error('Validation failed: Sprint must contain at least one task');
             return false;
         }
@@ -1773,13 +1784,6 @@ gantt.attachEvent("onLightboxSave", function(id, task, is_new) {
     // Ensure sprint_id is always defined
     if (task.sprint_id === undefined || task.sprint_id === null) {
         task.sprint_id = 0;
-    }
-
-    // Validation: Only regular tasks must be assigned
-    if (task.task_type === 'task' && (!task.owner_id || task.owner_id === 0)) {
-        alert('Error: Task must be assigned to a user. Please select someone from the "Assign To" dropdown.');
-        console.error('Validation failed: Task must be assigned to a user');
-        return false;
     }
 
     // Set display type and color
@@ -2267,7 +2271,14 @@ gantt.form_blocks["template"] = {
 
     // new code for lightbox + link to kb
 
-    
+    // Filter task visibility based on the "Count unassigned tasks" setting.
+    if (!window.__ganttUnassignedDisplayFilterBound) {
+        window.__ganttUnassignedDisplayFilterBound = true;
+        gantt.attachEvent("onBeforeTaskDisplay", function(id, task) {
+            return shouldDisplayTaskWithUnassignedToggle(task);
+        });
+    }
+
     // Initialize Gantt
     try {
         syncMilestoneMarkerSize();
@@ -2873,13 +2884,105 @@ function handleCreateSprintShortcut() {
 }
 
 // ===== KB_Workload_Busyness: Calculate workload status per assignee =====
+function shouldCountUnassignedTasks() {
+    var saved = localStorage.getItem('ganttIncludeUnassigned');
+    if (saved !== null) {
+        return saved !== 'false';
+    }
+
+    var toggle = document.getElementById('include-unassigned-toggle');
+    if (toggle) {
+        return !!toggle.checked;
+    }
+
+    return true;
+}
+
+function isGroupingHeaderTask(task) {
+    if (!task) {
+        return false;
+    }
+
+    var type = String(task.type || '').toLowerCase();
+    var taskType = String(task.task_type || '').toLowerCase();
+    if (type !== 'project') {
+        return false;
+    }
+
+    // Sprint rows are real tasks, not synthetic grouping headers.
+    if (taskType === 'sprint') {
+        return false;
+    }
+
+    var ownerId = parseInt(task.owner_id, 10) || 0;
+    var hasAssignee = !!(task.assignee && String(task.assignee).trim() !== '');
+    return ownerId === 0 && !hasAssignee;
+}
+
+function isTaskUnassigned(task) {
+    if (!task) {
+        return false;
+    }
+
+    var ownerIdRaw = task.owner_id;
+    if (ownerIdRaw !== undefined && ownerIdRaw !== null && ownerIdRaw !== '') {
+        return (parseInt(ownerIdRaw, 10) || 0) === 0;
+    }
+
+    var assignee = (task.assignee || '').toString().trim();
+    if (!assignee) {
+        return true;
+    }
+
+    var i18n = getGanttI18n();
+    var unassignedLabel = (i18n.unassigned || 'Unassigned').toString().trim().toLowerCase();
+    return assignee.toLowerCase() === unassignedLabel;
+}
+
+function isAlwaysVisibleTaskForUnassignedFilter(task) {
+    if (!task) {
+        return false;
+    }
+
+    if (isMilestoneTask(task)) {
+        return true;
+    }
+
+    var taskType = String(task.task_type || '').toLowerCase();
+    return taskType === 'sprint';
+}
+
+function shouldDisplayTaskWithUnassignedToggle(task) {
+    if (isGroupingHeaderTask(task)) {
+        return true;
+    }
+    if (isAlwaysVisibleTaskForUnassignedFilter(task)) {
+        return true;
+    }
+    if (shouldCountUnassignedTasks()) {
+        return true;
+    }
+    return !isTaskUnassigned(task);
+}
+
+function shouldCountTaskInWorkload(task) {
+    if (isGroupingHeaderTask(task)) {
+        return false;
+    }
+    return true;
+}
+
 function calculateWorkloadStatus(tasks) {
     var workloadMap = {};
     
     tasks.forEach(function(task) {
-        var ownerId = task.owner_id || 0;
+        if (!shouldCountTaskInWorkload(task)) {
+            return;
+        }
+
+        var ownerId = parseInt(task.owner_id, 10) || 0;
         var i18n = getGanttI18n();
-        var assignee = task.assignee || i18n.unassigned || '';
+        var assignee = task.assignee || getUserLabelById(ownerId) || i18n.unassigned || '';
         
         if (!workloadMap[ownerId]) {
             workloadMap[ownerId] = {
@@ -2978,6 +3081,15 @@ function updateWorkloadPanel(tasks, resources) {
     html += '</tbody></table>';
     
     workloadContent.innerHTML = html;
+
+    // Refresh task bars so new workload classes (busyness borders) are applied immediately.
+    if (typeof gantt !== 'undefined' && typeof gantt.eachTask === 'function' && typeof gantt.refreshTask === 'function') {
+        gantt.eachTask(function(task) {
+            if (task && task.id !== undefined && task.id !== null) {
+                gantt.refreshTask(task.id);
+            }
+        });
+    }
 }
 
 //new
@@ -4461,10 +4573,12 @@ function fallbackRefresh() {
         // Initialize settings from localStorage
         var moveDepsToggle = document.getElementById('move-dependencies-toggle');
         var showBusynessToggle = document.getElementById('show-busyness-toggle');
+        var includeUnassignedToggle = document.getElementById('include-unassigned-toggle');
         
-        // Load saved states from localStorage (defaults: move=false, busyness=true)
+        // Load saved states from localStorage (defaults: move=false, busyness=true, include-unassigned=true)
         var savedMoveDeps = localStorage.getItem('ganttMoveDependencies');
         var savedBusyness = localStorage.getItem('ganttShowBusyness');
+        var savedIncludeUnassigned = localStorage.getItem('ganttIncludeUnassigned');
         
         if (moveDepsToggle) {
             moveDepsToggle.checked = savedMoveDeps === 'true';
@@ -4486,6 +4600,13 @@ function fallbackRefresh() {
                     ganttContainer.classList.add('hide-busyness-borders');
                 }
             }
+        }
+
+        if (includeUnassignedToggle) {
+            includeUnassignedToggle.checked = savedIncludeUnassigned !== 'false'; // Default true
+            gantt.refreshData();
+            gantt.render();
+            updateWorkloadPanel(gantt.getTaskByTime(), []);
         }
         
         // Handle Move Dependencies toggle
@@ -4511,6 +4632,16 @@ function fallbackRefresh() {
                     localStorage.setItem('ganttShowBusyness', this.checked);
                     gantt.render();
                 }
+            });
+        }
+
+        // Handle Count Unassigned toggle
+        if (includeUnassignedToggle) {
+            includeUnassignedToggle.addEventListener('change', function() {
+                localStorage.setItem('ganttIncludeUnassigned', this.checked);
+                gantt.refreshData();
+                gantt.render();
+                updateWorkloadPanel(gantt.getTaskByTime(), []);
             });
         }
     }
@@ -4640,9 +4771,11 @@ function groupByAssignee() {
                 priority: task.priority,
                 color: task.color,
                 parent: group.id, // Set parent to group
+                owner_id: task.owner_id || 0,
                 assignee: task.assignee,
                 task_type: task.task_type,
                 type: task.type,
+                sprint_id: task.sprint_id || 0,
                 is_milestone: hasMilestoneFlag(task.is_milestone)
             });
         });
@@ -4734,9 +4867,12 @@ function groupByUserGroup() {
                 priority: task.priority,
                 color: task.color,
                 parent: group.id, // Set parent to group
+                owner_id: task.owner_id || 0,
+                assignee: task.assignee,
                 group: task.group,
                 task_type: task.task_type,
                 type: task.type,
+                sprint_id: task.sprint_id || 0,
                 is_milestone: hasMilestoneFlag(task.is_milestone)
             });
         });
@@ -4814,6 +4950,8 @@ function groupBySprint() {
             open: true,
             parent: 0,
             color: '#9b59b6',
+            owner_id: sprint.owner_id || 0,
+            assignee: sprint.assignee || getUserLabelById(sprint.owner_id || 0),
             task_type: 'sprint'
         });
         
@@ -4829,8 +4967,11 @@ function groupBySprint() {
                 priority: task.priority,
                 color: task.color,
                 parent: sprint.id,
+                owner_id: task.owner_id || 0,
+                assignee: task.assignee,
                 task_type: task.task_type,
                 type: task.type,
+                sprint_id: task.sprint_id || 0,
                 is_milestone: hasMilestoneFlag(task.is_milestone)
             });
         });
@@ -4863,8 +5004,11 @@ function groupBySprint() {
                 priority: task.priority,
                 color: task.color,
                 parent: noSprintGroupId,
+                owner_id: task.owner_id || 0,
+                assignee: task.assignee,
                 task_type: task.task_type,
                 type: task.type,
+                sprint_id: task.sprint_id || 0,
                 is_milestone: hasMilestoneFlag(task.is_milestone)
             });
         });

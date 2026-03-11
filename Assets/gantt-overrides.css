@@ -332,12 +332,53 @@ body.gantt-dark-mode .gantt_link_corner::after {
     box-shadow: 0 0 0 2px rgba(39, 174, 96, 0.2) !important;
 }
 
-body.gantt-dark-mode #dhtmlx-gantt-chart .gantt_task_line.gantt_milestone:not(.workload-available):not(.workload-busy):not(.workload-overloaded),
-body.gantt-dark-mode #dhtmlx-gantt-chart .gantt_task_line.dhtmlx-milestone-marker:not(.workload-available):not(.workload-busy):not(.workload-overloaded) {
+body:not(.gantt-dark-mode) #dhtmlx-gantt-chart .gantt_task_line.gantt_milestone,
+body:not(.gantt-dark-mode) #dhtmlx-gantt-chart .gantt_task_line.dhtmlx-milestone-marker {
+    --dhx-milestone-stroke: #27ae60;
+    background: transparent !important;
+    border-color: #27ae60 !important;
+    border: 2px solid #27ae60 !important;
+}
+
+body.gantt-dark-mode #dhtmlx-gantt-chart .gantt_task_line.gantt_milestone,
+body.gantt-dark-mode #dhtmlx-gantt-chart .gantt_task_line.dhtmlx-milestone-marker,
+:root[data-gantt-theme="dark"] #dhtmlx-gantt-chart .gantt_task_line.gantt_milestone,
+:root[data-gantt-theme="dark"] #dhtmlx-gantt-chart .gantt_task_line.dhtmlx-milestone-marker {
     --dhx-milestone-stroke: #ffffff;
     background: transparent !important;
     border-color: #ffffff !important;
     border: 2px solid #ffffff !important;
+}
+
+body:not(.gantt-dark-mode) #dhtmlx-gantt-chart .gantt_task_line.gantt_milestone .gantt_task_content,
+body:not(.gantt-dark-mode) #dhtmlx-gantt-chart .gantt_task_line.dhtmlx-milestone-marker .gantt_task_content {
+    background: transparent !important;
+}
+
+body.gantt-dark-mode #dhtmlx-gantt-chart .gantt_task_line.gantt_milestone .gantt_task_content,
+body.gantt-dark-mode #dhtmlx-gantt-chart .gantt_task_line.dhtmlx-milestone-marker .gantt_task_content,
+:root[data-gantt-theme="dark"] #dhtmlx-gantt-chart .gantt_task_line.gantt_milestone .gantt_task_content,
+:root[data-gantt-theme="dark"] #dhtmlx-gantt-chart .gantt_task_line.dhtmlx-milestone-marker .gantt_task_content {
+    background: transparent !important;
+}
+
+body.gantt-dark-mode #dhtmlx-gantt-chart .gantt_selected .gantt_task_line.gantt_milestone,
+body.gantt-dark-mode #dhtmlx-gantt-chart .gantt_selected .gantt_task_line.dhtmlx-milestone-marker,
+:root[data-gantt-theme="dark"] #dhtmlx-gantt-chart .gantt_selected .gantt_task_line.gantt_milestone,
+:root[data-gantt-theme="dark"] #dhtmlx-gantt-chart .gantt_selected .gantt_task_line.dhtmlx-milestone-marker {
+    box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.25) !important;
+}
+
+/* Milestone legend color mapping: green in light mode, white in dark mode */
+body:not(.gantt-dark-mode) .dhtmlx-legend-color--milestone {
+    background: #27ae60 !important;
+    border: 1px solid #229954 !important;
+}
+
+body.gantt-dark-mode .dhtmlx-legend-color--milestone,
+:root[data-gantt-theme="dark"] .dhtmlx-legend-color--milestone {
+    background: #ffffff !important;
+    border: 1px solid #bfbfbf !important;
 }
 
 /* ===== KB_Sprints_Logic: Sprint filled angled bar + no link endpoints ===== */
@@ -1192,9 +1233,15 @@ body.gantt-dark-mode .dhtmlx-gantt-toolbar .dhtmlx-group-select {
     color: #ffffff !important;
 }
 
+/* Group By select ("None") should match green toolbar controls in dark mode */
+body.gantt-dark-mode .dhtmlx-gantt-toolbar #dhtmlx-group-by {
+    background: linear-gradient(180deg, #18c49a 0%, #10ad88 100%) !important;
+    border-color: #0e8f72 !important;
+    color: #ffffff !important;
+}
+
 /* Keep primary actions blue like light mode */
 body.gantt-dark-mode .dhtmlx-gantt-toolbar #dhtmlx-add-task,
-body.gantt-dark-mode .dhtmlx-gantt-toolbar #dhtmlx-dark-mode-toggle,
 body.gantt-dark-mode .dhtmlx-gantt-toolbar #dhtmlx-toggle-resources.active {
     background: linear-gradient(180deg, #3c9eff 0%, #237de0 100%) !important;
     border-color: #1f69bd !important;
@@ -1218,9 +1265,14 @@ body.gantt-dark-mode .dhtmlx-gantt-toolbar .dhtmlx-group-select:hover {
     filter: saturate(1.02) !important;
 }
 
+body.gantt-dark-mode .dhtmlx-gantt-toolbar #dhtmlx-group-by:hover {
+    background: linear-gradient(180deg, #14aa85 0%, #0b8f70 100%) !important;
+    border-color: #0a7a60 !important;
+    color: #ffffff !important;
+}
+
 /* Keep hover as darker blue for primary controls */
 body.gantt-dark-mode .dhtmlx-gantt-toolbar #dhtmlx-add-task:hover,
-body.gantt-dark-mode .dhtmlx-gantt-toolbar #dhtmlx-dark-mode-toggle:hover,
 body.gantt-dark-mode .dhtmlx-gantt-toolbar #dhtmlx-toggle-resources.active:hover {
     background: linear-gradient(180deg, #2f87da 0%, #1b66be 100%) !important;
     border-color: #1759a5 !important;
@@ -1298,4 +1350,48 @@ body:not(.gantt-dark-mode) .dhtmlx-gantt-toolbar #dhtmlx-toggle-resources.active
 body:not(.gantt-dark-mode) .dhtmlx-menu-inline .btn-dhtmlx-view.active:hover {
     background: linear-gradient(180deg, #5e78e0 0%, #465fc4 100%) !important;
     border-color: #3a52b1 !important;
+}
+
+/* ===== FINAL MILESTONE OUTLINE ENFORCEMENT (must stay last) ===== */
+body:not(.gantt-dark-mode) #dhtmlx-gantt-chart .gantt_task_line.gantt_milestone,
+body:not(.gantt-dark-mode) #dhtmlx-gantt-chart .gantt_task_line.dhtmlx-milestone-marker {
+    background: transparent !important;
+    background-color: transparent !important;
+    border: 2px solid #27ae60 !important;
+    border-color: #27ae60 !important;
+    outline: 2px solid #27ae60 !important;
+    outline-offset: -2px !important;
+}
+
+body.gantt-dark-mode #dhtmlx-gantt-chart .gantt_task_line.gantt_milestone,
+body.gantt-dark-mode #dhtmlx-gantt-chart .gantt_task_line.dhtmlx-milestone-marker,
+:root[data-gantt-theme="dark"] #dhtmlx-gantt-chart .gantt_task_line.gantt_milestone,
+:root[data-gantt-theme="dark"] #dhtmlx-gantt-chart .gantt_task_line.dhtmlx-milestone-marker {
+    background: transparent !important;
+    background-color: transparent !important;
+    border: 2px solid #ffffff !important;
+    border-color: #ffffff !important;
+    outline: 2px solid #ffffff !important;
+    outline-offset: -2px !important;
+    opacity: 1 !important;
+    filter: none !important;
+    box-shadow: none !important;
+}
+
+body:not(.gantt-dark-mode) #dhtmlx-gantt-chart .gantt_task_line.gantt_milestone .gantt_task_content,
+body:not(.gantt-dark-mode) #dhtmlx-gantt-chart .gantt_task_line.dhtmlx-milestone-marker .gantt_task_content,
+body.gantt-dark-mode #dhtmlx-gantt-chart .gantt_task_line.gantt_milestone .gantt_task_content,
+body.gantt-dark-mode #dhtmlx-gantt-chart .gantt_task_line.dhtmlx-milestone-marker .gantt_task_content,
+:root[data-gantt-theme="dark"] #dhtmlx-gantt-chart .gantt_task_line.gantt_milestone .gantt_task_content,
+:root[data-gantt-theme="dark"] #dhtmlx-gantt-chart .gantt_task_line.dhtmlx-milestone-marker .gantt_task_content {
+    background: transparent !important;
+    background-color: transparent !important;
+}
+
+/* Milestones are readonly by design; keep full opacity so white outline stays pure white in dark mode. */
+body.gantt-dark-mode #dhtmlx-gantt-chart .gantt_task_line.gantt_milestone.dhtmlx-readonly,
+body.gantt-dark-mode #dhtmlx-gantt-chart .gantt_task_line.dhtmlx-milestone-marker.dhtmlx-readonly,
+:root[data-gantt-theme="dark"] #dhtmlx-gantt-chart .gantt_task_line.gantt_milestone.dhtmlx-readonly,
+:root[data-gantt-theme="dark"] #dhtmlx-gantt-chart .gantt_task_line.dhtmlx-milestone-marker.dhtmlx-readonly {
+    opacity: 1 !important;
 }

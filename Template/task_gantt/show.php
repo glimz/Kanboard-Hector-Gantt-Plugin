@@ -121,6 +121,10 @@ $labels = array(
                         <input type="checkbox" id="show-busyness-toggle" checked>
                         <span><?= t('Show busyness borders') ?></span>
                     </label>
+                    <label class="dhtmlx-settings-item">
+                        <input type="checkbox" id="include-unassigned-toggle" checked>
+                        <span><?= t('Count unassigned tasks') ?></span>
+                    </label>
                 </div>
             </div>
 
@@ -242,6 +246,20 @@ $labels = array(
         <div id="workload-panel" class="workload-panel hidden">
             <div class="workload-header">
                 <h4><?= t('Tasks per Person - Workload Summary') ?></h4>
+                <div class="workload-threshold-legend">
+                    <span class="workload-threshold-item">
+                        <span class="workload-badge workload-available">0-2</span>
+                        <span><?= t('Available') ?></span>
+                    </span>
+                    <span class="workload-threshold-item">
+                        <span class="workload-badge workload-busy">3-5</span>
+                        <span><?= t('Busy') ?></span>
+                    </span>
+                    <span class="workload-threshold-item">
+                        <span class="workload-badge workload-overloaded">6+</span>
+                        <span><?= t('Overloaded') ?></span>
+                    </span>
+                </div>
             </div>
             <div id="workload-content" class="workload-content">
                 <p class="workload-loading"><?= t('Loading workload data...') ?></p>

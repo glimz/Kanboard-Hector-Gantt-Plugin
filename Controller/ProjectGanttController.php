@@ -35,14 +35,11 @@ class ProjectGanttController extends BaseController
     {
         $project = $this->getProject();
         $this->migrateProjectNormalPriorityToMedium((int) $project['id']);
-        
-        // Get all tasks for the project
+
         $tasks = $this->taskFinderModel->getAll($project['id']);
-        
-        // Format tasks for DHtmlX Gantt
-        $formatter = new \Kanboard\Plugin\DhtmlGantt\Formatter\ProjectGanttFormatter($this->container);
-        $gantt_data = $formatter->formatTasks($tasks);
-        
+
+        $gantt_data = $this->projectGanttFormatter->formatTasks($tasks);
+
         $this->response->json($gantt_data);
     }
 
@@ -51,7 +48,7 @@ class ProjectGanttController extends BaseController
      */
     public function update()
     {
-        $project = $this->getProject();
+        $this->getProject();
         $task_id = $this->request->getIntegerParam('id');
         
         if ($task_id && $this->taskModificationModel->update(array(
@@ -95,7 +92,7 @@ class ProjectGanttController extends BaseController
      */
     public function remove()
     {
-        $project = $this->getProject();
+        $this->getProject();
         $task_id = $this->request->getIntegerParam('id');
         
         if ($task_id && $this->taskModel->remove($task_id)) {

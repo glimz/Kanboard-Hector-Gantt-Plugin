@@ -160,8 +160,6 @@ class TaskGanttController extends BaseController
         $this->getProject();
         $changes = $this->request->getJson() ?: array();
         $values = [];
-        
-        // Debug logging
 
         $task_id = isset($changes['id']) ? (int) $changes['id'] : 0;
         if ($task_id <= 0) {
@@ -169,14 +167,8 @@ class TaskGanttController extends BaseController
         }
         $values['id'] = $task_id;
 
-        // Load current metadata to determine stored task type, etc.
         $metadata = $this->taskMetadataModel->getAll($task_id);
-        //$currentTaskType = isset($metadata['task_type']) && $metadata['task_type'] !== '' ? $metadata['task_type'] : 'task';
         $currentTaskType = $metadata['task_type'] ?? 'task';
-        // If this task is a sprint, always treat it as sprint even if frontend doesn't resend task_type
-        if ($currentTaskType === 'sprint') {
-            $hasChildTasksPayload = true;
-        }
 
 
         // Update title/description
@@ -261,32 +253,19 @@ class TaskGanttController extends BaseController
             $toRemove = array_diff($existingChildIds, $newChildIds);
             
             
-            // Get the link ID for "is a parent of"
             $linkId = $this->getLinkIdFromConfig('dhtmlgantt_link_parent_id', 'is a parent of');
-            
-            if (!$linkId) {
-            } else {
-                // Remove old links
+
+            if ($linkId) {
                 foreach ($toRemove as $childId) {
                     $this->removeParentChildLink($task_id, (int)$childId);
                 }
                 
-                // Add new links
                 foreach ($toAdd as $childId) {
                     $this->taskLinkModel->create($task_id, (int)$childId, $linkId);
                 }
             }
         }
-        
-        // Progress persistence intentionally disabled.
-        // if (isset($changes['progress'])) {
-        //     $progress = (float) $changes['progress'];
-        //     // Convert 0-1 range to 0-100 for storage
-        //     $progressPercent = round($progress * 100);
-        //     $this->taskMetadataModel->save($task_id, array('gantt_progress' => $progressPercent));
-        // }
-        
-        // ✅ Handle group and sprint updates from Gantt (if present)
+
         if (isset($changes['group_id'])) {
             $this->taskMetadataModel->save($task_id, array('group_id' => (int)$changes['group_id']));
         }
@@ -298,15 +277,8 @@ class TaskGanttController extends BaseController
             }
         }
 
-        
-        // Always try to update if we have values (at minimum we have the ID)
         if (count($values) > 1) {
-            
             $result = $this->taskModificationModel->update($values);
-           
-            // if ($result) {
-            //     $this->adjustParentDuration($task_id);  // Automatically extend parent if needed
-            // }
 
             if (! $result) {
                 $this->response->json(array('result' => 'error', 'message' => 'Unable to save task'), 400);
@@ -326,8 +298,6 @@ class TaskGanttController extends BaseController
     {
         $project = $this->getProject();
         $data = $this->request->getJson() ?: array();
-        
-        // Debug logging
 
         $createdTaskType = isset($data['task_type']) && $data['task_type'] !== '' ? $data['task_type'] : 'task';
         $childTaskIds = $this->normalizeChildTaskIds($data['child_tasks'] ?? array());
@@ -390,7 +360,6 @@ class TaskGanttController extends BaseController
                             $this->taskLinkModel->create($task_id, $childId, $linkId);
                         }
                     }
-                } else {
                 }
             }
             
@@ -412,11 +381,9 @@ class TaskGanttController extends BaseController
      */
     public function remove()
     {
-        $project = $this->getProject();
+        $this->getProject();
         $data = $this->request->getJson();
         $task_id = (int) ($data['id'] ?? 0);
-        
-        // Debug logging
 
         if ($task_id && $this->taskModel->remove($task_id)) {
             $this->response->json(array(
@@ -436,8 +403,6 @@ class TaskGanttController extends BaseController
      */
     public function dependency()
     {
-        // Debug logging
-        
         try {
             $project = $this->getProject();
             
@@ -447,7 +412,7 @@ class TaskGanttController extends BaseController
                 $this->response->json(array('result' => 'error', 'message' => 'Missing task IDs'), 400);
                 return;
             }
-        } catch (Exception $e) {
+        } catch (\Exception $e) {
             $this->response->json(array('result' => 'error', 'message' => 'Server error: ' . $e->getMessage()), 500);
             return;
         }
@@ -498,7 +463,7 @@ class TaskGanttController extends BaseController
             } else {
                 $this->response->json(array('result' => 'error', 'message' => 'Unable to create dependency'), 500);
             }
-        } catch (Exception $e) {
+        } catch (\Exception $e) {
             $this->response->json(array('result' => 'error', 'message' => 'Server error: ' . $e->getMessage()), 500);
         }
     }
@@ -509,10 +474,8 @@ class TaskGanttController extends BaseController
      */
     public function removeDependency()
     {
-        // Debug logging
-        
         try {
-            $project = $this->getProject();
+            $this->getProject();
             $data = $this->request->getJson();
             
             if (empty($data['id'])) {
@@ -529,91 +492,10 @@ class TaskGanttController extends BaseController
             } else {
                 $this->response->json(array('result' => 'error', 'message' => 'Unable to remove dependency'), 500);
             }
-        } catch (Exception $e) {
+        } catch (\Exception $e) {
             $this->response->json(array('result' => 'error', 'message' => 'Server error: ' . $e->getMessage()), 500);
         }
     }
-
-    /**
-     * Automatically adjust parent duration when a child is extended.
-     * ✅ ONLY adjusts SPRINTS, not regular parent-child tasks
-     */
-    // private function adjustParentDuration(int $childId): void
-    // {
-    //     $parentId = $this->getParentIdFromLinks($childId);
-    //     if (!$parentId) {
-    //         return;
-    //     }
-
-    //     $parent = $this->taskModel->getById($parentId);
-    //     $child  = $this->taskModel->getById($childId);
-
-    //     if (!$parent || !$child) {
-    //         return;
-    //     }
-        
-    //     // ✅ ONLY adjust duration for SPRINTS, not regular parent tasks
-    //     $parentMetadata = $this->taskMetadataModel->getAll($parentId);
-    //     $isSprint = isset($parentMetadata['task_type']) && $parentMetadata['task_type'] === 'sprint';
-        
-    //     if (!$isSprint) {
-    //         return;
-    //     }
-
-    //     $parentStart = $parent['date_started'] ?: $parent['date_creation'];
-    //     $parentEnd   = $parent['date_due']     ?: $parent['date_creation'];
-    //     $childStart  = $child['date_started']  ?: $child['date_creation'];
-    //     $childEnd    = $child['date_due']      ?: $child['date_creation'];
-
-    //     $update = ['id' => $parentId];
-    //     $needsUpdate = false;
-
-    //     // Extend parent earlier if child starts earlier
-    //     if ($childStart && $childStart < $parentStart) {
-    //         $update['date_started'] = $childStart;
-    //         $needsUpdate = true;
-    //     }
-
-    //     if ($childEnd && $childEnd > $parentEnd) {
-    //         $update['date_due'] = $childEnd;
-    //         $needsUpdate = true;
-    //     } else {
-    //         // shrink parent if all children end earlier
-    //         $latestChildEnd = 0;
-    //         $children = $this->taskLinkModel->getAll($parentId);
-    //         foreach ($children as $link) {
-    //             if (mb_strtolower($link['label']) === 'is parent of') {
-    //                 $child = $this->taskModel->getById($link['opposite_task_id']);
-    //                 if ($child && $child['date_due'] > $latestChildEnd) {
-    //                     $latestChildEnd = $child['date_due'];
-    //                 }
-    //             }
-    //         }
-    //         if ($latestChildEnd && $latestChildEnd < $parentEnd) {
-    //             $update['date_due'] = $latestChildEnd;
-    //             $needsUpdate = true;
-    //         }
-    //     }        
-
-    //     if ($needsUpdate) {
-    //         $this->taskModificationModel->update($update);
-    //     }
-    // }
-
-    /**
-     * Resolve parent ID using Kanboard’s internal links (“is child of”).
-     */
-    // private function getParentIdFromLinks(int $taskId): ?int
-    // {
-    //     $links = $this->taskLinkModel->getAll($taskId);
-    //     foreach ($links as $link) {
-    //         if (mb_strtolower($link['label']) === 'is child of') {
-    //             return (int)$link['opposite_task_id'];
-    //         }
-    //     }
-    //     return null;
-    // }
-
 
     /**
      * Check if creating a dependency would create a circular reference
@@ -878,9 +760,6 @@ class TaskGanttController extends BaseController
         // 2) SAME-LEVEL RULE
         $s = $this->taskModel->getById($source);
         $t = $this->taskModel->getById($target);
-        $sParent = (int) ($s['owner_id'] ? 0 : 0); // placeholder; we use internal links to compute parent (see note below)
-
-        // If you already expose parent in your formatter, just read it back from DB:
         $sParent = (int) ($s['parent_id'] ?? 0);
         $tParent = (int) ($t['parent_id'] ?? 0);
 
@@ -1122,30 +1001,32 @@ class TaskGanttController extends BaseController
      */
     private function getProjectGroups($project_id)
     {
-        // Get all tasks in this project
         $tasks = $this->taskFinderModel->getAll($project_id);
-        
         if (empty($tasks)) {
             return array();
         }
-        
+
         $categoryIds = array();
-        
-        // ✅ Collect unique CATEGORIES from tasks (not user groups)
         foreach ($tasks as $task) {
             if (!empty($task['category_id'])) {
-                $category = $this->categoryModel->getById($task['category_id']);
-                if ($category) {
-                    $category = $this->applyCategoryColor($category);
-
-                    // Use category ID as key to avoid duplicates
-                    $categoryIds[$category['id']] = $category;
-                }
+                $categoryId = (int) $task['category_id'];
+                $categoryIds[$categoryId] = $categoryId;
             }
         }
-        
-        // Return unique categories
-        return array_values($categoryIds);
+
+        if (empty($categoryIds)) {
+            return array();
+        }
+
+        $categories = array();
+        foreach ($categoryIds as $categoryId) {
+            $category = $this->categoryModel->getById($categoryId);
+            if ($category) {
+                $categories[] = $this->applyCategoryColor($category);
+            }
+        }
+
+        return $categories;
     }
 
     /**

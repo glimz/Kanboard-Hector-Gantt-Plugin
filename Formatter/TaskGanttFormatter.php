@@ -40,21 +40,9 @@ class TaskGanttFormatter extends BaseFormatter implements FormatterInterface
      */
     private $columns = array();
 
-    private $links = [];
-
-    private static $ids = [];
-
     private $excludedColumns = null;
 
     private $linkIdCache = [];
-
-    /**
-     * Cache for user group lookups
-     *
-     * @access private
-     * @var array
-     */
-    private $groupCache = array();
 
     // ===== KB_Grouping_Assignee / KB_Grouping_Category / KB_Grouping_Sprint =====
     protected $groupBy = 'none'; // 'none' | 'group' | 'assignee' | 'sprint'
@@ -75,10 +63,11 @@ class TaskGanttFormatter extends BaseFormatter implements FormatterInterface
     public function format()
     {
         $tasks = array();
-        $links = array();
         $excludedColumns = $this->getExcludedColumns();
+        $rawTasks = $this->query->findAll();
+        $seenIds = array();
 
-        foreach ($this->query->findAll() as $task) {
+        foreach ($rawTasks as $task) {
             $taskId = isset($task['id']) ? (int) $task['id'] : 0;
             if ($taskId <= 0) {
                 continue;
@@ -97,22 +86,22 @@ class TaskGanttFormatter extends BaseFormatter implements FormatterInterface
             }
 
             $formattedTask = $this->formatTask($task);
-            
-            if (!in_array($formattedTask['id'], self::$ids, true)) {
+            $formattedTaskId = (string) $formattedTask['id'];
+            if (!isset($seenIds[$formattedTaskId])) {
                 $tasks[] = $formattedTask;
-                self::$ids[] = $formattedTask['id'];
+                $seenIds[$formattedTaskId] = true;
             }
 
             // Handle subtasks
             $subTasks = $this->subtaskModel->getAll($taskId);
             if (!empty($subTasks)) {
-                $subtaskData = $this->formatSubTasks($subTasks, $task);
+                $subtaskData = $this->formatSubTasks($subTasks, $task, $seenIds);
                 $tasks = array_merge($tasks, $subtaskData);
             }
         }
 
         // Get task links for dependencies
-        $links = $this->formatLinks();
+        $links = $this->formatLinks($rawTasks);
 
         // --- GROUPING ---
         if ($this->groupBy === 'none') {
@@ -244,14 +233,6 @@ class TaskGanttFormatter extends BaseFormatter implements FormatterInterface
             }
         }
 
-        $categoryName = t('Uncategorized');
-        if ($categoryId > 0) {
-            $category = $this->categoryModel->getById($categoryId);
-            if ($category && !empty($category['name'])) {
-                $categoryName = $category['name'];
-            }
-        }
-
         $parentTaskId = $taskId > 0 ? (int) ($this->resolveParentId($taskId) ?? 0) : 0;
         $sprintId = isset($metadata['sprint_id']) ? (int) $metadata['sprint_id'] : 0;
         if ($sprintId === 0 && $parentTaskId > 0) {
@@ -310,7 +291,7 @@ class TaskGanttFormatter extends BaseFormatter implements FormatterInterface
      * @param  array  $parentTask
      * @return array
      */
-    private function formatSubTasks(array $subTasks, array $parentTask)
+    private function formatSubTasks(array $subTasks, array $parentTask, array &$seenIds)
     {
         $formattedSubTasks = array();
 
@@ -332,9 +313,10 @@ class TaskGanttFormatter extends BaseFormatter implements FormatterInterface
 
             $progress = $this->getSubtaskProgress(array('status' => $status));
 
-            if (!in_array('subtask_' . $subTaskId, self::$ids, true)) {
+            $subtaskKey = 'subtask_'.$subTaskId;
+            if (!isset($seenIds[$subtaskKey])) {
                 $formattedSubTasks[] = array(
-                    'id' => 'subtask_' . $subTaskId,
+                    'id' => $subtaskKey,
                     'text' => isset($subTask['title']) && $subTask['title'] !== '' ? $subTask['title'] : t('Untitled'),
                     'start_date' => date('Y-m-d H:i', $start),
                     'end_date' => date('Y-m-d H:i', $end),
@@ -350,7 +332,7 @@ class TaskGanttFormatter extends BaseFormatter implements FormatterInterface
                     )),
                 );
 
-                self::$ids[] = 'subtask_' . $subTaskId;
+                $seenIds[$subtaskKey] = true;
             }
         }
 
@@ -420,29 +402,6 @@ class TaskGanttFormatter extends BaseFormatter implements FormatterInterface
             case 2: return 'medium';
             case 1: return 'low';
             default: return 'medium';
-        }
-    }
-
-    /**
-     * Get task color based on category or priority
-     *
-     * @access private
-     * @param  array $task
-     * @return string
-     */
-    private function getTaskColor(array $task)
-    {
-        if (!empty($task['color_id'])) {
-            $colorProperties = $this->colorModel->getColorProperties($task['color_id']);
-            return $colorProperties['background'];
-        }
-
-        // Default colors based on priority
-        switch ($task['priority']) {
-            case 3: return '#e74c3c'; // High priority - red
-            case 2: return '#f39c12'; // Medium priority - orange  
-            case 1: return '#3498db'; // Low priority - blue
-            default: return '#f39c12'; // Legacy fallback - medium
         }
     }
 
@@ -603,15 +562,18 @@ class TaskGanttFormatter extends BaseFormatter implements FormatterInterface
         return false;
     }
 
-    private function formatLinks()
+    private function formatLinks(array $tasks)
     {
         $links = array();
     
-        // Collect the task IDs that are in the current dataset
         $taskIds = array();
-        foreach ($this->query->findAll() as $t) {
-            $taskIds[] = (int) $t['id'];
+        foreach ($tasks as $task) {
+            $taskId = isset($task['id']) ? (int) $task['id'] : 0;
+            if ($taskId > 0) {
+                $taskIds[$taskId] = $taskId;
+            }
         }
+        $taskIds = array_values($taskIds);
         if (empty($taskIds)) return $links;
     
         $taskIdSet  = array_flip($taskIds);
@@ -757,70 +719,6 @@ class TaskGanttFormatter extends BaseFormatter implements FormatterInterface
         }
 
         return array_values($childIds);
-    }
-
-    /**
-     * Get user's group membership (with caching)
-     * 
-     * @access private
-     * @param  array $task
-     * @return array|null Group record with 'group_id' and 'name', or null
-     */
-    private function getUserGroup(array $task)
-    {
-        if (empty($task['owner_id'])) {
-            return null;
-        }
-        
-        // Cache group lookups to avoid multiple DB queries
-        if (isset($this->groupCache[$task['owner_id']])) {
-            return $this->groupCache[$task['owner_id']];
-        }
-        
-        // Query user's group membership
-        $group = $this->db->table('group_has_users')
-            ->columns('group_id', 'groups.name')
-            ->join('groups', 'id', 'group_id')
-            ->eq('user_id', $task['owner_id'])
-            ->findOne();
-        
-        $this->groupCache[$task['owner_id']] = $group;
-        return $group;
-    }
-
-    /**
-     * Get group info for a task (checks owner_gp first, then user membership)
-     * 
-     * @access private
-     * @param  array $task
-     * @return array|null Group info with 'id' and 'name', or null
-     */
-    private function getGroupInfo(array $task)
-    {
-        // Priority 1: Task directly assigned to group (via owner_gp field from Group_assign plugin)
-        if (!empty($task['owner_gp']) && $task['owner_gp'] > 0) {
-            $group = $this->db->table('groups')
-                ->eq('id', $task['owner_gp'])
-                ->findOne();
-            
-            if ($group) {
-                return [
-                    'id' => $group['id'],
-                    'name' => $group['name']
-                ];
-            }
-        }
-        
-        // Priority 2: Get group from user's group membership
-        $userGroup = $this->getUserGroup($task);
-        if ($userGroup && !empty($userGroup['name'])) {
-            return [
-                'id' => $userGroup['group_id'],
-                'name' => $userGroup['name']
-            ];
-        }
-        
-        return null;
     }
 
     /**

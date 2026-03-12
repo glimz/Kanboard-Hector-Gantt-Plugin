@@ -14,14 +14,8 @@ class Plugin extends Base
     {
         $pluginId = $this->getPluginId();
 
-        //
-        // Routes
-        //
-        // Existing routes (keep if you still use TaskGanttController screens)
         $this->route->addRoute('dhtmlgantt/:project_id', 'TaskGanttController', 'show', $pluginId);
         $this->route->addRoute('dhtmlgantt/:project_id/sort/:sorting', 'TaskGanttController', 'show', $pluginId);
-
-        // New routes for the dedicated Project Gantt page + data endpoint
         $this->route->addRoute('project/:project_id/gantt', 'ProjectGanttController', 'show', $pluginId);
         $this->route->addRoute('project/:project_id/gantt/data', 'ProjectGanttController', 'tasks', $pluginId);
         $this->route->addRoute(
@@ -30,31 +24,20 @@ class Plugin extends Base
             'saveMoveDependenciesSetting',
             $pluginId
         );
-        
-        // Task Gantt API routes for task operations and dependency management
         $this->route->addRoute('dhtmlgantt/:project_id/save', 'TaskGanttController', 'save', $pluginId);
         $this->route->addRoute('dhtmlgantt/:project_id/create', 'TaskGanttController', 'create', $pluginId);
         $this->route->addRoute('dhtmlgantt/:project_id/remove', 'TaskGanttController', 'remove', $pluginId);
-        // Dependency endpoints (unique paths; one registration each)
         $this->route->addRoute('dhtmlgantt/:project_id/dependency/add',    'TaskGanttController', 'addDependency',    $pluginId);
         $this->route->addRoute('dhtmlgantt/:project_id/dependency/remove', 'TaskGanttController', 'removeDependency', $pluginId);
-        // (Optional) if you keep the generic POST for creation via `dependency()`:
         $this->route->addRoute('dhtmlgantt/:project_id/dependency',        'TaskGanttController', 'dependency',       $pluginId);
 
-
-        //
-        // Access map
-        //
-        // View permissions
         $this->projectAccessMap->add('ProjectGanttController', 'show',  Role::PROJECT_VIEWER);
         $this->projectAccessMap->add('ProjectGanttController', 'tasks', Role::PROJECT_VIEWER);
 
-        // Edit permissions (only needed if you enable drag/edit/create/delete from the Gantt)
         $this->projectAccessMap->add('ProjectGanttController', 'update', Role::PROJECT_MEMBER);
         $this->projectAccessMap->add('ProjectGanttController', 'create', Role::PROJECT_MEMBER);
         $this->projectAccessMap->add('ProjectGanttController', 'remove', Role::PROJECT_MEMBER);
 
-        // TaskGanttController permissions
         $this->projectAccessMap->add('TaskGanttController', 'show', Role::PROJECT_VIEWER);
         $this->projectAccessMap->add('TaskGanttController', 'getData', Role::PROJECT_VIEWER);
         $this->projectAccessMap->add('TaskGanttController', 'getProjectMembers', Role::PROJECT_VIEWER);
@@ -65,53 +48,27 @@ class Plugin extends Base
         $this->projectAccessMap->add('TaskGanttController', 'removeDependency', Role::PROJECT_MEMBER);
         $this->projectAccessMap->add('TaskGanttController', 'addDependency',    Role::PROJECT_MEMBER);
         $this->projectAccessMap->add('TaskGanttController', 'saveMoveDependenciesSetting', Role::PROJECT_MEMBER);
-        
-        // ProjectGanttController permissions
-        $this->projectAccessMap->add('ProjectGanttController', 'save', Role::PROJECT_MANAGER);
 
-        //
-        // Template hooks (menus, sidebar, etc.)
-        //
         $this->template->hook->attach('template:project-header:view-switcher', $pluginId.':project_header/views');
         $this->template->hook->attach('template:project:dropdown', $pluginId.':project/dropdown');
         $this->template->hook->attach('template:config:sidebar', $pluginId.':config/sidebar');
 
-        //
-        // Assets (ensure correct load order)
-        //
-        // KB_CSP_And_Assets:
-        //   1) DHTMLX vendor library + CSS (dhtmlxgantt.js, dhtmlxgantt.css)
-        //   2) Our main JS integration (dhtmlx-init.js)
-        //   3) Page-level JS (gantt-project.js, gantt-config.js)
-        //   4) Our theme CSS (gantt-theme.css)
-        //   5) UI layout CSS (gantt-ui.css)
-        //   6) Final overrides CSS (gantt-overrides.css) - MUST load last
-        //
-        // 1) DHTMLX library first (vendor JS/CSS - do not modify)
         $this->hook->on('template:layout:js',  array('template' => 'plugins/'.$pluginId.'/Assets/dhtmlxgantt.js'));
         $this->hook->on('template:layout:css', array('template' => 'plugins/'.$pluginId.'/Assets/dhtmlxgantt.css'));
 
-        // 2) Our main integration and behavior (config + all custom logic)
         $this->hook->on('template:layout:js',  array('template' => 'plugins/'.$pluginId.'/Assets/dhtmlx-init.js'));
 
-        // 3) Page-level JS for config/project screens
         $this->hook->on('template:layout:js',  array('template' => 'plugins/'.$pluginId.'/Assets/gantt-project.js'));
         $this->hook->on('template:layout:js',  array('template' => 'plugins/'.$pluginId.'/Assets/gantt-config.js'));
         $this->hook->on('template:layout:js',  array('template' => 'plugins/'.$pluginId.'/Assets/board-category-borders.js'));
 
-        // 4) Kanboard-specific theme styling (lightbox, workload, dark mode base)
         $this->hook->on('template:layout:css', array('template' => 'plugins/'.$pluginId.'/Assets/gantt-theme.css'));
 
-        // 5) UI layout and non-vendor styling for plugin screens
         $this->hook->on('template:layout:css', array('template' => 'plugins/'.$pluginId.'/Assets/gantt-ui.css'));
         $this->hook->on('template:layout:css', array('template' => 'plugins/'.$pluginId.'/Assets/board-category-borders.css'));
 
-        // 6) Final overrides / CSP fixes (icon replacements, arrow heads, must load last)
         $this->hook->on('template:layout:css', array('template' => 'plugins/'.$pluginId.'/Assets/gantt-overrides.css'));
 
-        //
-        // Services
-        //
         $this->container['projectGanttFormatter'] = $this->container->factory(function ($c) {
             return new ProjectGanttFormatter($c);
         });

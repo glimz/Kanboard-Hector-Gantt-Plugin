@@ -63,9 +63,9 @@ class ProjectGanttFormatter extends Base
         $taskId = isset($task['id']) ? (int) $task['id'] : 0;
         $projectId = isset($task['project_id']) ? (int) $task['project_id'] : 0;
         $title = isset($task['title']) && $task['title'] !== '' ? $task['title'] : t('Untitled');
-        $start_date = !empty($task['date_started']) ? 
-            date('Y-m-d H:i', (int) $task['date_started']) : 
-            date('Y-m-d H:i');
+        $startTimestamp = !empty($task['date_started']) ? (int) $task['date_started'] : strtotime(date('Y-m-d 00:00'));
+        $startTimestamp = strtotime(date('Y-m-d 00:00', $startTimestamp));
+        $start_date = date('Y-m-d H:i', $startTimestamp);
             
         $duration = $this->calculateDuration($task);
         

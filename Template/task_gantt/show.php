@@ -138,6 +138,10 @@ $labels = array(
                 <i class="fa fa-search-minus"></i>
             </button>
 
+            <button id="dhtmlx-today" class="btn" title="<?= t('Go to Today') ?>" aria-label="<?= t('Go to Today') ?>">
+                <i class="fa fa-calendar"></i>
+            </button>
+
             <div class="dhtmlx-toolbar-separator"></div>
 
             <button id="dhtmlx-expand-toggle" class="btn" title="<?= t('Expand All') ?>" data-state="collapsed">
@@ -149,6 +153,18 @@ $labels = array(
             <button id="dhtmlx-dark-mode-toggle" class="btn" title="<?= t('Toggle Dark Mode') ?>">
                 <i class="fa fa-moon-o"></i>
             </button>
+
+            <div class="dhtmlx-task-search dhtmlx-task-search--toolbar" role="search">
+                <span class="dhtmlx-task-search-icon" aria-hidden="true">
+                    <i class="fa fa-search"></i>
+                </span>
+                <input
+                    type="search"
+                    id="dhtmlx-task-table-search"
+                    class="dhtmlx-task-search-input"
+                    placeholder="<?= t('Search tasks...') ?>"
+                    aria-label="<?= t('Search tasks') ?>">
+            </div>
         </div>
 
         <!-- Gantt Chart -->
@@ -246,19 +262,19 @@ $labels = array(
         <div id="workload-panel" class="workload-panel hidden">
             <div class="workload-header">
                 <h4><?= t('Tasks per Person - Workload Summary') ?></h4>
-                <div class="workload-threshold-legend">
-                    <span class="workload-threshold-item">
+                <div class="workload-threshold-legend" data-workload-filter-group>
+                    <button type="button" class="workload-threshold-item" data-workload-filter="workload-available" aria-pressed="false">
                         <span class="workload-badge workload-available">0-2</span>
                         <span><?= t('Available') ?></span>
-                    </span>
-                    <span class="workload-threshold-item">
+                    </button>
+                    <button type="button" class="workload-threshold-item" data-workload-filter="workload-busy" aria-pressed="false">
                         <span class="workload-badge workload-busy">3-5</span>
                         <span><?= t('Busy') ?></span>
-                    </span>
-                    <span class="workload-threshold-item">
+                    </button>
+                    <button type="button" class="workload-threshold-item" data-workload-filter="workload-overloaded" aria-pressed="false">
                         <span class="workload-badge workload-overloaded">6+</span>
                         <span><?= t('Overloaded') ?></span>
-                    </span>
+                    </button>
                 </div>
             </div>
             <div id="workload-content" class="workload-content">

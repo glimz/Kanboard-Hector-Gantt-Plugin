@@ -164,10 +164,27 @@
 }
 
 .workload-threshold-item {
+    appearance: none;
+    border: 1px solid transparent;
+    background: transparent;
     display: inline-flex;
     align-items: center;
     gap: 6px;
     color: rgba(0,0,0,0.75);
+    border-radius: 14px;
+    padding: 2px 6px;
+    cursor: pointer;
+    font: inherit;
+    transition: border-color 0.2s ease, background-color 0.2s ease;
+}
+
+.workload-threshold-item:hover {
+    background: rgba(0, 0, 0, 0.04);
+}
+
+.workload-threshold-item.is-active {
+    border-color: rgba(0, 0, 0, 0.25);
+    background: rgba(0, 0, 0, 0.08);
 }
 
 .workload-threshold-item .workload-badge {

@@ -460,15 +460,19 @@ body.gantt-dark-mode .gantt-sprint-create-link a {
     -moz-osx-font-smoothing: grayscale;
 }
 
-/* Center regular task labels vertically inside the bar */
-.gantt_task_line:not(.gantt_milestone) .gantt_task_content {
+/* Keep labels vertically centered, but left aligned so long text doesn't clip at the start. */
+.gantt_task_line:not(.gantt_milestone):not(.sprint-block) .gantt_task_content {
     display: flex;
     align-items: center;
-    justify-content: center;
+    justify-content: flex-start;
+    width: 100%;
     height: 100%;
     padding: 0 6px;
     min-width: 0;
-    text-align: center;
+    text-align: left;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
     pointer-events: none;
 }
 
@@ -1077,6 +1081,15 @@ body.gantt-dark-mode .workload-header h4 {
 
 body.gantt-dark-mode .workload-threshold-item {
     color: #d9d9d9 !important;
+}
+
+body.gantt-dark-mode .workload-threshold-item:hover {
+    background: rgba(255, 255, 255, 0.08) !important;
+}
+
+body.gantt-dark-mode .workload-threshold-item.is-active {
+    border-color: rgba(255, 255, 255, 0.35) !important;
+    background: rgba(255, 255, 255, 0.14) !important;
 }
 
 body.gantt-dark-mode .workload-table,

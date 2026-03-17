@@ -65,19 +65,18 @@
     font-weight: normal !important;
 }
 
-/* Sort icons - replace with arrows */
-.gantt_asc::before,
-.gantt_asc:before {
-    content: '↑' !important;
-    font-family: Arial, sans-serif !important;
-    font-size: 14px !important;
+/* Hide sort direction arrows in grid headers */
+.gantt_asc,
+.gantt_desc {
+    display: none !important;
 }
 
+.gantt_asc::before,
+.gantt_asc:before,
 .gantt_desc::before,
 .gantt_desc:before {
-    content: '↓' !important;
-    font-family: Arial, sans-serif !important;
-    font-size: 14px !important;
+    content: none !important;
+    display: none !important;
 }
 
 /* ===== KB_Task_Dependencies: Dependency arrow head overrides ===== */
@@ -752,6 +751,108 @@ label.dhtmlx-toggle {
     /* Keep checkboxes visible */
 }
 
+/* Task table search */
+.dhtmlx-task-search {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    width: 280px;
+    min-width: 220px;
+    max-width: 320px;
+    --task-search-bg: #f7f9fc;
+    --task-search-border: #aabed6;
+    --task-search-text: #1f2d3d;
+    --task-search-placeholder: #647b96;
+    --task-search-icon: #5e7794;
+    --task-search-focus: #5a9af2;
+}
+
+.dhtmlx-task-search--toolbar {
+    margin-left: auto;
+}
+
+.dhtmlx-task-search-icon {
+    position: absolute;
+    left: 10px;
+    z-index: 1;
+    color: var(--task-search-icon);
+    pointer-events: none;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    height: 100%;
+}
+
+.dhtmlx-task-search-input {
+    width: 100%;
+    height: 32px;
+    border: 1px solid var(--task-search-border);
+    border-radius: 16px;
+    background: var(--task-search-bg);
+    color: var(--task-search-text);
+    padding: 6px 12px 6px 32px;
+    font-size: 13px;
+    line-height: 1.2;
+    outline: none;
+    transition: border-color 0.2s ease, box-shadow 0.2s ease, background-color 0.2s ease;
+    box-sizing: border-box;
+}
+
+.dhtmlx-task-search-input::placeholder {
+    color: var(--task-search-placeholder) !important;
+    opacity: 1 !important;
+}
+
+.dhtmlx-task-search-input:focus {
+    border-color: var(--task-search-focus);
+    box-shadow: 0 0 0 2px rgba(90, 154, 242, 0.18);
+}
+
+.dhtmlx-task-search-input::-webkit-search-cancel-button {
+    -webkit-appearance: none;
+    appearance: none;
+    display: none;
+}
+
+body.gantt-dark-mode .dhtmlx-task-search,
+:root[data-gantt-theme="dark"] .dhtmlx-task-search {
+    --task-search-bg: #151f2b;
+    --task-search-border: #3a526b;
+    --task-search-text: #dbe8f8;
+    --task-search-placeholder: #8fa7c2;
+    --task-search-icon: #95aecb;
+    --task-search-focus: #6daeff;
+}
+
+html[data-theme="dark"] .dhtmlx-task-search,
+body[data-theme="dark"] .dhtmlx-task-search,
+body.dark-mode .dhtmlx-task-search,
+body[class*="dark"] .dhtmlx-task-search {
+    --task-search-bg: #151f2b;
+    --task-search-border: #3a526b;
+    --task-search-text: #dbe8f8;
+    --task-search-placeholder: #8fa7c2;
+    --task-search-icon: #95aecb;
+    --task-search-focus: #6daeff;
+}
+
+body.gantt-dark-mode .dhtmlx-task-search-input:focus,
+:root[data-gantt-theme="dark"] .dhtmlx-task-search-input:focus,
+html[data-theme="dark"] .dhtmlx-task-search-input:focus,
+body[data-theme="dark"] .dhtmlx-task-search-input:focus,
+body.dark-mode .dhtmlx-task-search-input:focus,
+body[class*="dark"] .dhtmlx-task-search-input:focus {
+    box-shadow: 0 0 0 2px rgba(109, 174, 255, 0.25);
+}
+
+@media (max-width: 1080px) {
+    .dhtmlx-task-search,
+    .dhtmlx-task-search--toolbar {
+        width: 220px;
+        min-width: 180px;
+    }
+}
+
 /* ========================================
  * LEGEND - DARK MODE
  * Remove hardcoded colors to let theme apply
@@ -1111,6 +1212,364 @@ body.gantt-dark-mode #workload-content .workload-badge.workload-overloaded {
     border: 0 !important;
     border-width: 0 !important;
     box-shadow: none !important;
+}
+
+/* Workload-only UI polish */
+#workload-panel {
+    border-top: 1px solid #d3deeb !important;
+    background: #f5f7fa !important;
+}
+
+#workload-panel .workload-header {
+    padding: 12px 16px !important;
+    border-bottom: 1px solid #d9e4f1 !important;
+    background: linear-gradient(180deg, #ffffff 0%, #f1f4f8 100%) !important;
+}
+
+#workload-panel .workload-header h4 {
+    margin: 0 !important;
+    font-size: 15px !important;
+    font-weight: 700 !important;
+    letter-spacing: 0.01em;
+    color: #1e2a3a !important;
+}
+
+#workload-panel .workload-threshold-legend {
+    margin-top: 10px !important;
+    gap: 8px 10px !important;
+}
+
+#workload-panel .workload-threshold-item {
+    border: 1px solid #cfd9e7 !important;
+    border-radius: 999px !important;
+    padding: 4px 10px !important;
+    background: #f8fbff !important;
+    color: #3a4b61 !important;
+}
+
+#workload-panel .workload-threshold-item:hover {
+    background: #eef2f8 !important;
+}
+
+#workload-panel .workload-threshold-item.is-active {
+    border-color: #7ea8e6 !important;
+    box-shadow: inset 0 0 0 2px rgba(68, 127, 214, 0.2) !important;
+}
+
+#workload-panel .workload-content {
+    padding: 12px 16px 14px !important;
+    max-height: 320px !important;
+    overflow: auto !important;
+    background: #f5f7fa !important;
+}
+
+#workload-panel .workload-table {
+    width: 100%;
+    min-width: 680px;
+    border-collapse: separate !important;
+    border-spacing: 0 8px !important;
+}
+
+#workload-panel .workload-table thead th {
+    border: 0 !important;
+    background: transparent !important;
+    color: #5f7088 !important;
+    font-size: 11px !important;
+    font-weight: 700 !important;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    padding: 6px 10px !important;
+}
+
+#workload-panel .workload-row td {
+    border-top: 1px solid #dbe5f2 !important;
+    border-bottom: 1px solid #dbe5f2 !important;
+    background: #ffffff !important;
+    color: #1f2d3d !important;
+    padding: 10px !important;
+    font-size: 13px !important;
+    vertical-align: top;
+}
+
+#workload-panel .workload-row td:first-child {
+    border-left: 1px solid #dbe5f2 !important;
+    border-radius: 10px 0 0 10px !important;
+}
+
+#workload-panel .workload-row td:last-child {
+    border-right: 1px solid #dbe5f2 !important;
+    border-radius: 0 10px 10px 0 !important;
+}
+
+#workload-panel .workload-row:hover td {
+    background: #eef3f9 !important;
+}
+
+#workload-panel .workload-person-name {
+    font-size: 14px;
+    font-weight: 700;
+    color: #1e2a3a !important;
+}
+
+#workload-panel .workload-badge {
+    min-width: 32px !important;
+    padding: 4px 11px !important;
+    border-radius: 999px !important;
+    font-weight: 700 !important;
+    border: 1px solid transparent !important;
+}
+
+#workload-panel .workload-status-pill {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 96px;
+    padding: 4px 10px;
+    border-radius: 999px;
+    font-size: 12px;
+    font-weight: 700;
+    line-height: 1;
+    border: 1px solid transparent;
+}
+
+#workload-panel .workload-badge.workload-available,
+#workload-panel .workload-status-pill.workload-available {
+    background: #d9f6e4 !important;
+    color: #196a45 !important;
+    border-color: #99dfb8 !important;
+}
+
+#workload-panel .workload-badge.workload-busy,
+#workload-panel .workload-status-pill.workload-busy {
+    background: #ffeec4 !important;
+    color: #715304 !important;
+    border-color: #e6c36a !important;
+}
+
+#workload-panel .workload-badge.workload-overloaded,
+#workload-panel .workload-status-pill.workload-overloaded {
+    background: #ffe1dd !important;
+    color: #8a2a22 !important;
+    border-color: #f2a59d !important;
+}
+
+#workload-panel .workload-task-list {
+    display: flex !important;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-top: 0 !important;
+    font-size: 12px !important;
+}
+
+#workload-panel .workload-task-item {
+    display: inline-flex !important;
+    align-items: center;
+    max-width: 100%;
+    border: 1px solid #cfddf2 !important;
+    border-radius: 999px !important;
+    background: #eef2f8 !important;
+    color: #23364f !important;
+    padding: 2px 5px 2px 10px !important;
+    line-height: 1.25;
+    gap: 6px;
+}
+
+#workload-panel .workload-empty-state {
+    text-align: center !important;
+    padding: 18px !important;
+    border: 1px dashed #b9cbe4 !important;
+    border-radius: 10px !important;
+    background: #f2f5fa !important;
+    color: #436086 !important;
+}
+
+body.gantt-dark-mode #workload-panel,
+:root[data-gantt-theme="dark"] #workload-panel {
+    border-top-color: #2b3645 !important;
+    background: #0c121a !important;
+}
+
+body.gantt-dark-mode #workload-panel .workload-header,
+:root[data-gantt-theme="dark"] #workload-panel .workload-header {
+    border-bottom-color: #2b3645 !important;
+    background: linear-gradient(180deg, #111a25 0%, #0f1722 100%) !important;
+}
+
+body.gantt-dark-mode #workload-panel .workload-header h4,
+:root[data-gantt-theme="dark"] #workload-panel .workload-header h4 {
+    color: #f2f6ff !important;
+}
+
+body.gantt-dark-mode #workload-panel .workload-threshold-item,
+:root[data-gantt-theme="dark"] #workload-panel .workload-threshold-item {
+    border-color: #32465d !important;
+    background: #182434 !important;
+    color: #c7d4e6 !important;
+}
+
+body.gantt-dark-mode #workload-panel .workload-threshold-item:hover,
+:root[data-gantt-theme="dark"] #workload-panel .workload-threshold-item:hover {
+    background: #203146 !important;
+}
+
+body.gantt-dark-mode #workload-panel .workload-threshold-item.is-active,
+:root[data-gantt-theme="dark"] #workload-panel .workload-threshold-item.is-active {
+    border-color: #67a4ff !important;
+    box-shadow: inset 0 0 0 2px rgba(103, 164, 255, 0.25) !important;
+}
+
+body.gantt-dark-mode #workload-panel .workload-content,
+:root[data-gantt-theme="dark"] #workload-panel .workload-content {
+    background: #0f1621 !important;
+}
+
+body.gantt-dark-mode #workload-panel .workload-table thead th,
+:root[data-gantt-theme="dark"] #workload-panel .workload-table thead th {
+    color: #8ea6c2 !important;
+}
+
+body.gantt-dark-mode #workload-panel .workload-row td,
+:root[data-gantt-theme="dark"] #workload-panel .workload-row td {
+    border-top-color: #2e3e52 !important;
+    border-bottom-color: #2e3e52 !important;
+    background: #131f2d !important;
+    color: #e6eefb !important;
+}
+
+body.gantt-dark-mode #workload-panel .workload-row td:first-child,
+:root[data-gantt-theme="dark"] #workload-panel .workload-row td:first-child {
+    border-left-color: #2e3e52 !important;
+}
+
+body.gantt-dark-mode #workload-panel .workload-row td:last-child,
+:root[data-gantt-theme="dark"] #workload-panel .workload-row td:last-child {
+    border-right-color: #2e3e52 !important;
+}
+
+body.gantt-dark-mode #workload-panel .workload-row:hover td,
+:root[data-gantt-theme="dark"] #workload-panel .workload-row:hover td {
+    background: #1a2b3e !important;
+}
+
+body.gantt-dark-mode #workload-panel .workload-person-name,
+:root[data-gantt-theme="dark"] #workload-panel .workload-person-name {
+    color: #f4f8ff !important;
+}
+
+body.gantt-dark-mode #workload-panel .workload-badge.workload-available,
+body.gantt-dark-mode #workload-panel .workload-status-pill.workload-available,
+:root[data-gantt-theme="dark"] #workload-panel .workload-badge.workload-available,
+:root[data-gantt-theme="dark"] #workload-panel .workload-status-pill.workload-available {
+    background: #174a34 !important;
+    color: #b9f2d0 !important;
+    border-color: #2f7e5c !important;
+}
+
+body.gantt-dark-mode #workload-panel .workload-badge.workload-busy,
+body.gantt-dark-mode #workload-panel .workload-status-pill.workload-busy,
+:root[data-gantt-theme="dark"] #workload-panel .workload-badge.workload-busy,
+:root[data-gantt-theme="dark"] #workload-panel .workload-status-pill.workload-busy {
+    background: #594411 !important;
+    color: #ffe6a5 !important;
+    border-color: #8a6d22 !important;
+}
+
+body.gantt-dark-mode #workload-panel .workload-badge.workload-overloaded,
+body.gantt-dark-mode #workload-panel .workload-status-pill.workload-overloaded,
+:root[data-gantt-theme="dark"] #workload-panel .workload-badge.workload-overloaded,
+:root[data-gantt-theme="dark"] #workload-panel .workload-status-pill.workload-overloaded {
+    background: #5a2420 !important;
+    color: #ffc4bd !important;
+    border-color: #9a4b44 !important;
+}
+
+body.gantt-dark-mode #workload-panel .workload-task-item,
+:root[data-gantt-theme="dark"] #workload-panel .workload-task-item {
+    border-color: #355270 !important;
+    background: #21344a !important;
+    color: #dce8f7 !important;
+}
+
+body.gantt-dark-mode #workload-panel .workload-empty-state,
+:root[data-gantt-theme="dark"] #workload-panel .workload-empty-state {
+    border-color: #3b5472 !important;
+    background: #182739 !important;
+    color: #c7d8ec !important;
+}
+
+/* Dark theme fallback selectors (when body doesn't use .gantt-dark-mode) */
+html[data-theme="dark"] #workload-panel,
+body[data-theme="dark"] #workload-panel,
+body.dark-mode #workload-panel,
+body[class*="dark"] #workload-panel {
+    border-top-color: #2b3645 !important;
+    background: #0c121a !important;
+}
+
+html[data-theme="dark"] #workload-panel .workload-header,
+body[data-theme="dark"] #workload-panel .workload-header,
+body.dark-mode #workload-panel .workload-header,
+body[class*="dark"] #workload-panel .workload-header {
+    border-bottom-color: #2b3645 !important;
+    background: linear-gradient(180deg, #111a25 0%, #0f1722 100%) !important;
+}
+
+html[data-theme="dark"] #workload-panel .workload-content,
+body[data-theme="dark"] #workload-panel .workload-content,
+body.dark-mode #workload-panel .workload-content,
+body[class*="dark"] #workload-panel .workload-content {
+    background: #0f1621 !important;
+}
+
+html[data-theme="dark"] #workload-panel .workload-row td,
+body[data-theme="dark"] #workload-panel .workload-row td,
+body.dark-mode #workload-panel .workload-row td,
+body[class*="dark"] #workload-panel .workload-row td {
+    border-top-color: #2e3e52 !important;
+    border-bottom-color: #2e3e52 !important;
+    background: #131f2d !important;
+    color: #e6eefb !important;
+}
+
+html[data-theme="dark"] #workload-panel .workload-row:hover td,
+body[data-theme="dark"] #workload-panel .workload-row:hover td,
+body.dark-mode #workload-panel .workload-row:hover td,
+body[class*="dark"] #workload-panel .workload-row:hover td {
+    background: #1a2b3e !important;
+}
+
+html[data-theme="dark"] #workload-panel .workload-threshold-item,
+body[data-theme="dark"] #workload-panel .workload-threshold-item,
+body.dark-mode #workload-panel .workload-threshold-item,
+body[class*="dark"] #workload-panel .workload-threshold-item {
+    border-color: #32465d !important;
+    background: #182434 !important;
+    color: #c7d4e6 !important;
+}
+
+html[data-theme="dark"] #workload-panel .workload-threshold-item:hover,
+body[data-theme="dark"] #workload-panel .workload-threshold-item:hover,
+body.dark-mode #workload-panel .workload-threshold-item:hover,
+body[class*="dark"] #workload-panel .workload-threshold-item:hover {
+    background: #203146 !important;
+}
+
+html[data-theme="dark"] #workload-panel .workload-threshold-item.is-active,
+body[data-theme="dark"] #workload-panel .workload-threshold-item.is-active,
+body.dark-mode #workload-panel .workload-threshold-item.is-active,
+body[class*="dark"] #workload-panel .workload-threshold-item.is-active {
+    border-color: #67a4ff !important;
+    box-shadow: inset 0 0 0 2px rgba(103, 164, 255, 0.25) !important;
+}
+
+@media (max-width: 900px) {
+    #workload-panel .workload-content {
+        max-height: 260px !important;
+    }
+
+    #workload-panel .workload-table {
+        min-width: 560px;
+    }
 }
 
 /* Stats in workload view - let theme apply */

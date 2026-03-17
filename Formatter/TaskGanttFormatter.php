@@ -140,12 +140,17 @@ class TaskGanttFormatter extends BaseFormatter implements FormatterInterface
                 $count++;
             }
 
+            $fallbackStart = $this->todayStart();
+            $fallbackEnd = $fallbackStart + 86400;
+            $rangeStart = $startMin ?: $fallbackStart;
+            $rangeEnd = $endMax ?: $fallbackEnd;
+
             $parent = array(
                 'id'         => $parentId,
                 'text'       => ucfirst($this->groupBy).': '.$label,
-                'start_date' => date('Y-m-d H:i', $startMin ?: time()),
-                'end_date'   => date('Y-m-d H:i', $endMax   ?: time()),
-                'duration'   => max(1, (int) ceil((($endMax ?: $startMin ?: time()) - ($startMin ?: time())) / 86400)),
+                'start_date' => date('Y-m-d H:i', $rangeStart),
+                'end_date'   => date('Y-m-d H:i', $rangeEnd),
+                'duration'   => max(1, (int) ceil(($rangeEnd - $rangeStart) / 86400)),
                 'progress'   => $count ? $progressSum / $count : 0,
                 'type'       => 'project',
                 'readonly'   => true,
@@ -190,8 +195,8 @@ class TaskGanttFormatter extends BaseFormatter implements FormatterInterface
             $this->columns[$projectId] = $this->columnModel->getList($projectId);
         }
 
-        $start = !empty($task['date_started']) ? (int) $task['date_started'] : time();
-        $end = !empty($task['date_due']) ? (int) $task['date_due'] : ($start + 24 * 60 * 60); // Default to 1 day duration
+        $start = !empty($task['date_started']) ? $this->normalizeToDayStart((int) $task['date_started']) : $this->todayStart();
+        $end = !empty($task['date_due']) ? $this->normalizeToDayStart((int) $task['date_due']) : ($start + 24 * 60 * 60); // Default to 1 day duration
         $title = isset($task['title']) && $task['title'] !== '' ? $task['title'] : t('Untitled');
         $priority = isset($task['priority']) ? (int) $task['priority'] : 0;
         $ownerId = isset($task['owner_id']) ? (int) $task['owner_id'] : 0;
@@ -206,6 +211,12 @@ class TaskGanttFormatter extends BaseFormatter implements FormatterInterface
         $taskType = isset($metadata['task_type']) && $metadata['task_type'] !== '' 
             ? $metadata['task_type'] 
             : 'task';
+
+        if ($isMilestone || $taskType === 'milestone') {
+            $end = $start;
+        } elseif ($end <= $start) {
+            $end = $start + 24 * 60 * 60;
+        }
 
         // Resolve sprint children
         $resolvedChildIds = $taskId > 0 ? $this->getChildrenIds($taskId) : array();
@@ -308,8 +319,10 @@ class TaskGanttFormatter extends BaseFormatter implements FormatterInterface
             // Kanboard subtasks don't have due_date, use current time as fallback
             $status = isset($subTask['status']) ? (int) $subTask['status'] : 0;
             $due_date = isset($subTask['due_date']) ? $subTask['due_date'] : null;
-            $start = $due_date ? $due_date - (3 * 24 * 60 * 60) : time();
-            $end = $due_date ?: (time() + 24 * 60 * 60); // Default to 1 day duration
+            $baseStart = $this->todayStart();
+            $dueTimestamp = !empty($due_date) ? $this->normalizeToDayStart((int) $due_date) : null;
+            $start = $dueTimestamp ? ($dueTimestamp - (3 * 24 * 60 * 60)) : $baseStart;
+            $end = $dueTimestamp ?: ($baseStart + 24 * 60 * 60); // Default to 1 day duration
 
             $progress = $this->getSubtaskProgress(array('status' => $status));
 
@@ -351,6 +364,16 @@ class TaskGanttFormatter extends BaseFormatter implements FormatterInterface
     {
         $diff = ceil(($end - $start) / (24 * 60 * 60));
         return max(1, $diff); // At least 1 day
+    }
+
+    private function todayStart()
+    {
+        return strtotime(date('Y-m-d 00:00'));
+    }
+
+    private function normalizeToDayStart($timestamp)
+    {
+        return strtotime(date('Y-m-d 00:00', (int) $timestamp));
     }
 
     /**

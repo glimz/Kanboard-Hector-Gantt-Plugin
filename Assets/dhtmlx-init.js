@@ -779,6 +779,10 @@ function buildSprintCreationUrl() {
 
 // Global workload map for quick lookup
 window.workloadStatusMap = {};
+window.workloadLegendFilter = 'all';
+window.ganttTaskSearchTerm = '';
+window.ganttTaskSearchVisibilityMap = null;
+window.ganttTaskSearchCacheCount = -1;
 
 // Fetch project members (users and groups) for assignment dropdowns
 function fetchProjectMembers(url) {
@@ -856,6 +860,155 @@ function applyLegendCategoryColors() {
     }
 }
 
+function normalizeWorkloadLegendFilter(value) {
+    if (value === 'workload-available' || value === 'workload-busy' || value === 'workload-overloaded') {
+        return value;
+    }
+    return 'all';
+}
+
+function applyWorkloadLegendFilterState() {
+    var activeFilter = normalizeWorkloadLegendFilter(window.workloadLegendFilter);
+    var filterItems = document.querySelectorAll('.workload-threshold-item[data-workload-filter]');
+
+    filterItems.forEach(function(item) {
+        var itemFilter = normalizeWorkloadLegendFilter(item.getAttribute('data-workload-filter'));
+        var isActive = activeFilter !== 'all' && itemFilter === activeFilter;
+        item.classList.toggle('is-active', isActive);
+        item.setAttribute('aria-pressed', isActive ? 'true' : 'false');
+    });
+}
+
+function setWorkloadLegendFilter(nextFilter) {
+    var normalizedNext = normalizeWorkloadLegendFilter(nextFilter);
+    var current = normalizeWorkloadLegendFilter(window.workloadLegendFilter);
+
+    // Clicking the active filter again clears it.
+    window.workloadLegendFilter = current === normalizedNext ? 'all' : normalizedNext;
+    applyWorkloadLegendFilterState();
+
+    if (typeof gantt !== 'undefined' && gantt && typeof gantt.getTaskByTime === 'function') {
+        updateWorkloadPanel(gantt.getTaskByTime(), []);
+    }
+}
+
+function setupWorkloadLegendFilters() {
+    var filterItems = document.querySelectorAll('.workload-threshold-item[data-workload-filter]');
+    if (!filterItems.length) {
+        return;
+    }
+
+    filterItems.forEach(function(item) {
+        if (item.dataset.workloadFilterBound === '1') {
+            return;
+        }
+        item.dataset.workloadFilterBound = '1';
+        item.addEventListener('click', function() {
+            setWorkloadLegendFilter(item.getAttribute('data-workload-filter'));
+        });
+    });
+
+    applyWorkloadLegendFilterState();
+}
+
+function normalizeTaskSearchTerm(value) {
+    return (value || '').toString().trim().toLowerCase();
+}
+
+function buildTaskSearchVisibilityMap(searchTerm) {
+    var normalizedTerm = normalizeTaskSearchTerm(searchTerm);
+    if (!normalizedTerm || typeof gantt === 'undefined' || !gantt || typeof gantt.eachTask !== 'function') {
+        return null;
+    }
+
+    var parentById = {};
+    var directMatchIds = [];
+
+    gantt.eachTask(function(task) {
+        if (!task || task.id === undefined || task.id === null) {
+            return;
+        }
+
+        var taskId = String(task.id);
+        var parentId = (task.parent !== undefined && task.parent !== null) ? String(task.parent) : '0';
+        var taskText = (task.text || '').toString().toLowerCase();
+
+        parentById[taskId] = parentId;
+        if (taskText.indexOf(normalizedTerm) !== -1) {
+            directMatchIds.push(taskId);
+        }
+    });
+
+    var visibleMap = {};
+    directMatchIds.forEach(function(matchedTaskId) {
+        var cursor = matchedTaskId;
+        var hopGuard = 0;
+
+        while (cursor && cursor !== '0' && hopGuard < 5000) {
+            if (visibleMap[cursor]) {
+                break;
+            }
+            visibleMap[cursor] = true;
+            cursor = parentById[cursor];
+            hopGuard++;
+        }
+    });
+
+    return visibleMap;
+}
+
+function refreshTaskSearchVisibilityMap() {
+    window.ganttTaskSearchVisibilityMap = buildTaskSearchVisibilityMap(window.ganttTaskSearchTerm);
+    if (typeof gantt !== 'undefined' && gantt && typeof gantt.getTaskCount === 'function') {
+        window.ganttTaskSearchCacheCount = gantt.getTaskCount();
+    } else {
+        window.ganttTaskSearchCacheCount = -1;
+    }
+}
+
+function setTaskSearchTerm(nextTerm) {
+    window.ganttTaskSearchTerm = normalizeTaskSearchTerm(nextTerm);
+    refreshTaskSearchVisibilityMap();
+
+    if (typeof gantt !== 'undefined' && gantt && typeof gantt.refreshData === 'function') {
+        gantt.refreshData();
+    }
+}
+
+function setupTaskTableSearch() {
+    var searchInput = document.getElementById('dhtmlx-task-table-search');
+    if (!searchInput || searchInput.dataset.searchBound === '1') {
+        return;
+    }
+
+    searchInput.dataset.searchBound = '1';
+    searchInput.value = window.ganttTaskSearchTerm || '';
+
+    searchInput.addEventListener('input', function() {
+        setTaskSearchTerm(searchInput.value);
+    });
+
+    searchInput.addEventListener('search', function() {
+        setTaskSearchTerm(searchInput.value);
+    });
+
+    searchInput.addEventListener('keydown', function(event) {
+        if (event.key === 'Escape') {
+            searchInput.value = '';
+            setTaskSearchTerm('');
+        }
+    });
+}
+
+function jumpToToday() {
+    if (typeof gantt === 'undefined' || !gantt || typeof gantt.showDate !== 'function') {
+        return;
+    }
+    var today = new Date();
+    today.setHours(0, 0, 0, 0);
+    gantt.showDate(today);
+}
+
 document.addEventListener('DOMContentLoaded', function() {
     
     // Get the container element
@@ -866,6 +1019,8 @@ document.addEventListener('DOMContentLoaded', function() {
         return;
     }
     applyLegendCategoryColors();
+    setupWorkloadLegendFilters();
+    setupTaskTableSearch();
     // --- Group-by dropdown: navigate with &group_by=<value> (CSP-safe) ---
     if (!window.__groupByBound) {
         window.__groupByBound = true;
@@ -1003,7 +1158,6 @@ function initDhtmlxGantt() {
     gantt.plugins({
         tooltip: true,
         keyboard_navigation: true,
-        undo: true,
         grouping: true
         // NOTE: auto_scheduling is a PRO feature, not available in GPL
     });
@@ -1020,14 +1174,33 @@ function initDhtmlxGantt() {
         project: "project",
         milestone: "milestone"
     };
+
+    // Enable grid sorting and custom sorters.
+    gantt.config.sort = true;
+    gantt.sorters = gantt.sorters || {};
+    gantt.sorters.start_date = function(a, b) {
+        var aDate = parseDateValue(a.start_date);
+        var bDate = parseDateValue(b.start_date);
+        var aTime = aDate ? aDate.getTime() : 0;
+        var bTime = bDate ? bDate.getTime() : 0;
+        return aTime - bTime;
+    };
+    gantt.sorters.priority = function(a, b) {
+        var priorityOrder = { low: 1, medium: 2, high: 3 };
+        var aPriority = String(a.priority || '').toLowerCase();
+        var bPriority = String(b.priority || '').toLowerCase();
+        var aValue = priorityOrder.hasOwnProperty(aPriority) ? priorityOrder[aPriority] : 99;
+        var bValue = priorityOrder.hasOwnProperty(bPriority) ? priorityOrder[bPriority] : 99;
+        return aValue - bValue;
+    };
     
     // Configure columns
     gantt.config.columns = [
         {name: "text", label: "Task Name", tree: true, width: 200, resize: true},
-        {name: "start_date", label: "Start Date", align: "center", width: 100, resize: true},
+        {name: "start_date", label: "Start Date", align: "center", width: 100, resize: true, sort: "start_date"},
         {name: "duration", label: "Duration", align: "center", width: 60, resize: true},
         // {name: "progress", label: "Progress", align: "center", width: 80, resize: true},
-        {name: "priority", label: "Priority", align: "center", width: 80, resize: true},
+        {name: "priority", label: "Priority", align: "center", width: 80, resize: true, sort: "priority"},
         {name: "add", label: "", width: 44}
     ];
     
@@ -1155,7 +1328,7 @@ function initDhtmlxGantt() {
         });
     }
     
-    // Keyboard shortcuts for common operations (Ctrl/Cmd + N/S/Z/Y)
+    // Keyboard shortcuts for common operations (Ctrl/Cmd + N/S)
     document.addEventListener('keydown', function(e) {
         if (!e.ctrlKey && !e.metaKey) {
             return;
@@ -1171,18 +1344,6 @@ function initDhtmlxGantt() {
                 // Save all changes (if auto-save is disabled) - informational message
                 if (typeof gantt.message === 'function') {
                     gantt.message("Changes saved automatically");
-                }
-                break;
-            case 'z':
-                if (gantt.ext && gantt.ext.undo) {
-                    e.preventDefault();
-                    gantt.ext.undo.undo();
-                }
-                break;
-            case 'y':
-                if (gantt.ext && gantt.ext.undo) {
-                    e.preventDefault();
-                    gantt.ext.undo.redo();
                 }
                 break;
         }
@@ -2275,7 +2436,10 @@ gantt.form_blocks["template"] = {
     if (!window.__ganttUnassignedDisplayFilterBound) {
         window.__ganttUnassignedDisplayFilterBound = true;
         gantt.attachEvent("onBeforeTaskDisplay", function(id, task) {
-            return shouldDisplayTaskWithUnassignedToggle(task);
+            if (!shouldDisplayTaskWithUnassignedToggle(task)) {
+                return false;
+            }
+            return shouldDisplayTaskWithTaskSearch(id);
         });
     }
 
@@ -2696,6 +2860,9 @@ function loadGanttData(data) {
     var links = normalized.links;
     var resources = normalized.resources;
 
+    window.ganttTaskSearchVisibilityMap = null;
+    window.ganttTaskSearchCacheCount = -1;
+
     try {
         gantt.parse({data: tasks, links: links});
     } catch (err) {
@@ -2725,9 +2892,31 @@ function loadGanttData(data) {
 
 function parseDateValue(value) {
     if (!value) return null;
-    if (value instanceof Date) return value;
+    if (value instanceof Date) return new Date(value.getTime());
+
+    // Parse Kanboard-style date strings in local time to avoid UTC shifts.
+    if (typeof value === 'string') {
+        var raw = value.trim();
+        var match = raw.match(/^(\d{4})-(\d{2})-(\d{2})(?:[ T](\d{2}):(\d{2})(?::(\d{2}))?)?$/);
+        if (match) {
+            var year = parseInt(match[1], 10);
+            var month = parseInt(match[2], 10) - 1;
+            var day = parseInt(match[3], 10);
+            var hour = parseInt(match[4] || '0', 10);
+            var minute = parseInt(match[5] || '0', 10);
+            var second = parseInt(match[6] || '0', 10);
+            return new Date(year, month, day, hour, minute, second, 0);
+        }
+    }
+
     var date = new Date(value);
     if (isNaN(date.getTime())) return null;
+    return date;
+}
+
+function toDayStart(dateValue) {
+    var date = parseDateValue(dateValue) || new Date();
+    date.setHours(0, 0, 0, 0);
     return date;
 }
 
@@ -2765,18 +2954,24 @@ function normalizeTask(task) {
         duration = 1;
     }
 
-    var startDateObj = parseDateValue(task.start_date) || new Date();
+    var startDateObj = toDayStart(task.start_date);
     var endDateObj = parseDateValue(task.end_date);
+    if (endDateObj) {
+        endDateObj = toDayStart(endDateObj);
+    }
     if (!endDateObj) {
         endDateObj = isMilestone ? new Date(startDateObj) : new Date(startDateObj.getTime() + duration * 86400000);
+    }
+    if (!isMilestone && endDateObj.getTime() <= startDateObj.getTime()) {
+        endDateObj = new Date(startDateObj.getTime() + duration * 86400000);
     }
     if (isMilestone) {
         endDateObj = new Date(startDateObj);
     }
 
     normalized.text = task.text || task.name || '(Untitled)';
-    normalized.start_date = task.start_date ? task.start_date : formatDateValue(startDateObj);
-    normalized.end_date = task.end_date ? task.end_date : formatDateValue(endDateObj);
+    normalized.start_date = formatDateValue(startDateObj);
+    normalized.end_date = formatDateValue(endDateObj);
     normalized.duration = duration;
 
     var progress = 0;
@@ -2965,11 +3160,50 @@ function shouldDisplayTaskWithUnassignedToggle(task) {
     return !isTaskUnassigned(task);
 }
 
+function shouldDisplayTaskWithTaskSearch(taskId) {
+    var searchTerm = normalizeTaskSearchTerm(window.ganttTaskSearchTerm);
+    if (!searchTerm) {
+        return true;
+    }
+
+    if (typeof gantt !== 'undefined' && gantt && typeof gantt.getTaskCount === 'function') {
+        var taskCount = gantt.getTaskCount();
+        if (!window.ganttTaskSearchVisibilityMap || window.ganttTaskSearchCacheCount !== taskCount) {
+            refreshTaskSearchVisibilityMap();
+        }
+    } else if (!window.ganttTaskSearchVisibilityMap) {
+        refreshTaskSearchVisibilityMap();
+    }
+
+    var visibleMap = window.ganttTaskSearchVisibilityMap || {};
+    return !!visibleMap[String(taskId)];
+}
+
 function shouldCountTaskInWorkload(task) {
     if (isGroupingHeaderTask(task)) {
         return false;
     }
     return true;
+}
+
+function getWorkloadStatusClass(taskCount) {
+    if (taskCount > 5) {
+        return 'workload-overloaded';
+    }
+    if (taskCount > 2) {
+        return 'workload-busy';
+    }
+    return 'workload-available';
+}
+
+function getWorkloadStatusLabel(statusClass) {
+    if (statusClass === 'workload-overloaded') {
+        return 'Overloaded';
+    }
+    if (statusClass === 'workload-busy') {
+        return 'Busy';
+    }
+    return 'Available';
 }
 
 function calculateWorkloadStatus(tasks) {
@@ -3005,14 +3239,7 @@ function calculateWorkloadStatus(tasks) {
     var statusMap = {};
     for (var ownerId in workloadMap) {
         var person = workloadMap[ownerId];
-        var status = 'workload-available';
-        
-        if (person.taskCount > 5) {
-            status = 'workload-overloaded';
-        } else if (person.taskCount > 2) {
-            status = 'workload-busy';
-        }
-        
+        var status = getWorkloadStatusClass(person.taskCount);
         statusMap[ownerId] = status;
     }
     
@@ -3039,38 +3266,41 @@ function updateWorkloadPanel(tasks, resources) {
     // Build HTML table
     var html = '<table class="workload-table">';
     html += '<thead><tr>';
-    html += '<th>Person</th>';
-    html += '<th style="text-align: center;">Task Count</th>';
-    html += '<th style="text-align: center;">Workload</th>';
-    html += '<th>Tasks</th>';
+    html += '<th class="workload-col-person">Person</th>';
+    html += '<th class="workload-col-count" style="text-align: center;">Task Count</th>';
+    html += '<th class="workload-col-status" style="text-align: center;">Workload</th>';
+    html += '<th class="workload-col-tasks">Tasks</th>';
     html += '</tr></thead>';
     html += '<tbody>';
     
     var workloadEntries = Object.values(workloadMap);
+    var activeFilter = normalizeWorkloadLegendFilter(window.workloadLegendFilter);
+    if (activeFilter !== 'all') {
+        workloadEntries = workloadEntries.filter(function(person) {
+            return getWorkloadStatusClass(person.taskCount) === activeFilter;
+        });
+    }
     
     if (workloadEntries.length === 0) {
-        html += '<tr><td colspan="4" class="workload-empty-state">No tasks assigned</td></tr>';
+        var emptyStateText = activeFilter === 'all'
+            ? 'No tasks assigned'
+            : 'No people match the selected workload filter';
+        html += '<tr><td colspan="4" class="workload-empty-state">' + emptyStateText + '</td></tr>';
     } else {
         workloadEntries.forEach(function(person) {
-            var badgeClass = 'workload-available';
-            var statusText = 'Available';
+            var badgeClass = getWorkloadStatusClass(person.taskCount);
+            var statusText = getWorkloadStatusLabel(badgeClass);
             
-            if (person.taskCount > 5) {
-                badgeClass = 'workload-overloaded';
-                statusText = 'Overloaded';
-            } else if (person.taskCount > 2) {
-                badgeClass = 'workload-busy';
-                statusText = 'Busy';
-            }
-            
-            html += '<tr>';
-            html += '<td><strong>' + person.name + '</strong></td>';
-            html += '<td style="text-align: center;"><span class="workload-badge ' + badgeClass + '">' + person.taskCount + '</span></td>';
-            html += '<td style="text-align: center;"><span class="' + badgeClass + '" style="font-size: 11px;">' + statusText + '</span></td>';
-            html += '<td><div class="workload-task-list">';
+            html += '<tr class="workload-row">';
+            html += '<td class="workload-person-cell"><strong class="workload-person-name">' + person.name + '</strong></td>';
+            html += '<td class="workload-count-cell" style="text-align: center;"><span class="workload-badge ' + badgeClass + '">' + person.taskCount + '</span></td>';
+            html += '<td class="workload-status-cell" style="text-align: center;"><span class="workload-status-pill ' + badgeClass + '">' + statusText + '</span></td>';
+            html += '<td class="workload-tasks-cell"><div class="workload-task-list">';
             
             person.tasks.forEach(function(task) {
-                html += '<span class="workload-task-item">' + task.text + '</span>';
+                html += '<span class="workload-task-item">';
+                html += task.text;
+                html += '</span>';
             });
             
             html += '</div></td>';
@@ -3081,6 +3311,7 @@ function updateWorkloadPanel(tasks, resources) {
     html += '</tbody></table>';
     
     workloadContent.innerHTML = html;
+    applyWorkloadLegendFilterState();
 
     // Refresh task bars so new workload classes (busyness borders) are applied immediately.
     if (typeof gantt !== 'undefined' && typeof gantt.eachTask === 'function' && typeof gantt.refreshTask === 'function') {
@@ -4333,6 +4564,14 @@ function fallbackRefresh() {
     //     });
     // }
 
+    var todayBtn = document.getElementById('dhtmlx-today');
+    if (todayBtn) {
+        todayBtn.addEventListener('click', function(e) {
+            e.preventDefault();
+            jumpToToday();
+        });
+    }
+
 
     // Enhanced zoom handlers
     var zoomInBtn = document.getElementById('dhtmlx-zoom-in');
@@ -4531,25 +4770,42 @@ function fallbackRefresh() {
     // Toggle resource/workload view button handler
     var toggleResourcesBtn = document.getElementById('dhtmlx-toggle-resources');
     if (toggleResourcesBtn) {
-        var resourcesVisible = false; // Start hidden by default
-        
-        toggleResourcesBtn.addEventListener('click', function() {
+        // Use a single assigned click handler so repeated init calls don't stack listeners.
+        toggleResourcesBtn.onclick = function(e) {
+            if (e) {
+                e.preventDefault();
+            }
             var workloadPanel = document.getElementById('workload-panel');
             
             if (workloadPanel) {
-                resourcesVisible = !resourcesVisible;
-                
-                if (resourcesVisible) {
-                    // Show workload panel
+                var isCurrentlyHidden = workloadPanel.classList.contains('hidden');
+
+                if (isCurrentlyHidden) {
                     workloadPanel.classList.remove('hidden');
                     this.classList.add('active');
+                    this.setAttribute('aria-pressed', 'true');
+                    this.setAttribute('aria-expanded', 'true');
                 } else {
-                    // Hide workload panel
                     workloadPanel.classList.add('hidden');
                     this.classList.remove('active');
+                    this.setAttribute('aria-pressed', 'false');
+                    this.setAttribute('aria-expanded', 'false');
                 }
+            } else {
+                this.classList.remove('active');
+                this.setAttribute('aria-pressed', 'false');
+                this.setAttribute('aria-expanded', 'false');
             }
-        });
+
+            return false;
+        };
+
+        // Sync button state on init.
+        var initialPanel = document.getElementById('workload-panel');
+        var isVisibleInitially = !!(initialPanel && !initialPanel.classList.contains('hidden'));
+        toggleResourcesBtn.classList.toggle('active', isVisibleInitially);
+        toggleResourcesBtn.setAttribute('aria-pressed', isVisibleInitially ? 'true' : 'false');
+        toggleResourcesBtn.setAttribute('aria-expanded', isVisibleInitially ? 'true' : 'false');
     }
 
     // ✅ Settings Dropdown Handler with localStorage persistence

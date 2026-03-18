@@ -686,9 +686,61 @@ body.gantt-dark-mode .gantt_cal_light .gantt_duration_inputs .gantt_duration_val
 
 /* Tooltip text */
 .gantt_tooltip {
-    color: #333 !important;
-    background-color: #fff !important;
-    border: 1px solid #ccc !important;
+    display: block !important;
+    width: 340px !important;
+    max-width: calc(100vw - 40px) !important;
+    box-sizing: border-box !important;
+    padding: 10px 12px !important;
+    border-radius: 8px !important;
+    line-height: 1.3 !important;
+    white-space: normal !important;
+    overflow-wrap: anywhere !important;
+    word-break: break-word !important;
+    color: #2f3437 !important;
+    background-color: #ffffff !important;
+    border: 1px solid #d9dee5 !important;
+    box-shadow: 0 10px 28px rgba(16, 24, 40, 0.16) !important;
+}
+
+.gantt_tooltip .kb-tooltip-row {
+    margin: 0 0 4px 0 !important;
+}
+
+.gantt_tooltip .kb-tooltip-row b {
+    font-weight: 700 !important;
+}
+
+.gantt_tooltip .kb-tooltip-strong {
+    font-weight: 700 !important;
+}
+
+.gantt_tooltip .kb-tooltip-link {
+    margin-top: 6px !important;
+}
+
+.gantt_tooltip a {
+    color: #0b9b78 !important;
+}
+
+body.gantt-dark-mode .gantt_tooltip,
+:root[data-gantt-theme="dark"] .gantt_tooltip,
+html[data-theme="dark"] .gantt_tooltip,
+body[data-theme="dark"] .gantt_tooltip,
+body.dark-mode .gantt_tooltip,
+body[class*="dark"] .gantt_tooltip {
+    color: #e7ecf4 !important;
+    background-color: #141a22 !important;
+    border: 1px solid #2f3947 !important;
+    box-shadow: 0 14px 32px rgba(0, 0, 0, 0.45) !important;
+}
+
+body.gantt-dark-mode .gantt_tooltip a,
+:root[data-gantt-theme="dark"] .gantt_tooltip a,
+html[data-theme="dark"] .gantt_tooltip a,
+body[data-theme="dark"] .gantt_tooltip a,
+body.dark-mode .gantt_tooltip a,
+body[class*="dark"] .gantt_tooltip a {
+    color: #63d7b4 !important;
 }
 
 /* Settings dropdown readability (Customizer Galaxy and other themes) */

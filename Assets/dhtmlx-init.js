@@ -780,9 +780,42 @@ function buildSprintCreationUrl() {
 // Global workload map for quick lookup
 window.workloadStatusMap = {};
 window.workloadLegendFilter = 'all';
+window.workloadMetricMode = 'count';
 window.ganttTaskSearchTerm = '';
 window.ganttTaskSearchVisibilityMap = null;
 window.ganttTaskSearchCacheCount = -1;
+
+var GANTT_GRID_WIDTH_STORAGE_KEY = 'ganttGridWidth';
+var GANTT_WORKLOAD_PANEL_HEIGHT_STORAGE_KEY = 'ganttWorkloadPanelHeight';
+var GANTT_WORKLOAD_PANEL_DEFAULT_HEIGHT = 320;
+var GANTT_WORKLOAD_PANEL_MIN_HEIGHT = 180;
+var GANTT_WORKLOAD_PANEL_MAX_HEIGHT = 700;
+
+function loadSavedGridWidth() {
+    try {
+        var raw = localStorage.getItem(GANTT_GRID_WIDTH_STORAGE_KEY);
+        var parsed = parseInt(raw, 10);
+        if (isFinite(parsed) && parsed >= 220 && parsed <= 900) {
+            return parsed;
+        }
+    } catch (err) {
+        // ignore localStorage read errors
+    }
+    return 400;
+}
+
+function loadSavedWorkloadPanelHeight() {
+    try {
+        var raw = localStorage.getItem(GANTT_WORKLOAD_PANEL_HEIGHT_STORAGE_KEY);
+        var parsed = parseInt(raw, 10);
+        if (isFinite(parsed) && parsed >= GANTT_WORKLOAD_PANEL_MIN_HEIGHT && parsed <= GANTT_WORKLOAD_PANEL_MAX_HEIGHT) {
+            return parsed;
+        }
+    } catch (err) {
+        // ignore localStorage read errors
+    }
+    return GANTT_WORKLOAD_PANEL_DEFAULT_HEIGHT;
+}
 
 // Fetch project members (users and groups) for assignment dropdowns
 function fetchProjectMembers(url) {
@@ -1009,18 +1042,334 @@ function jumpToToday() {
     gantt.showDate(today);
 }
 
+function escapeTooltipHtml(value) {
+    if (value === null || value === undefined) {
+        return '';
+    }
+    return String(value)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+}
+
+var toolbarViewportFitTimeout = null;
+
+function extractToolbarLabelText(button) {
+    if (!button) {
+        return '';
+    }
+
+    var labelParts = [];
+    Array.prototype.forEach.call(button.childNodes, function(node) {
+        if (!node) {
+            return;
+        }
+        if (node.nodeType === Node.TEXT_NODE) {
+            labelParts.push(node.textContent || '');
+            return;
+        }
+        if (node.nodeType === Node.ELEMENT_NODE && node.tagName !== 'I') {
+            labelParts.push(node.textContent || '');
+        }
+    });
+
+    var resolved = labelParts.join(' ').replace(/\s+/g, ' ').trim();
+    if (!resolved) {
+        resolved = (button.textContent || '').replace(/\s+/g, ' ').trim();
+    }
+    return resolved;
+}
+
+function getCompactToolbarLabel(fullLabel) {
+    var normalized = (fullLabel || '').replace(/\s+/g, ' ').trim();
+    if (!normalized) {
+        return '';
+    }
+    var words = normalized.split(' ');
+    if (words.length <= 1) {
+        return normalized;
+    }
+    if (words[0].length <= 3 && words.length >= 2) {
+        return words[0] + ' ' + words[1];
+    }
+    return words[0];
+}
+
+function ensureToolbarButtonMetadata(button) {
+    if (!button || button.dataset.kbToolbarReady === '1') {
+        return;
+    }
+
+    var icon = button.querySelector('i');
+    if (!icon) {
+        return;
+    }
+
+    var fullLabel = extractToolbarLabelText(button);
+    button.dataset.kbToolbarReady = '1';
+    button.dataset.kbIconClass = icon.className || '';
+    button.dataset.kbFullLabel = fullLabel;
+    button.dataset.kbCompactLabel = getCompactToolbarLabel(fullLabel);
+    if (fullLabel && !button.getAttribute('aria-label')) {
+        button.setAttribute('aria-label', fullLabel);
+    }
+}
+
+function renderToolbarButtonLabel(button, labelMode) {
+    if (!button) {
+        return;
+    }
+    ensureToolbarButtonMetadata(button);
+
+    var iconClass = button.dataset.kbIconClass || '';
+    var fullLabel = button.dataset.kbFullLabel || '';
+    var compactLabel = button.dataset.kbCompactLabel || fullLabel;
+    var nextLabel = fullLabel;
+
+    if (labelMode === 'compact') {
+        nextLabel = compactLabel;
+    } else if (labelMode === 'icon') {
+        nextLabel = '';
+    }
+
+    button.textContent = '';
+    var icon = document.createElement('i');
+    icon.className = iconClass;
+    button.appendChild(icon);
+    if (nextLabel) {
+        button.appendChild(document.createTextNode(' ' + nextLabel));
+    }
+}
+
+function setResponsiveHidden(element, shouldHide) {
+    if (!element) {
+        return;
+    }
+    if (!Object.prototype.hasOwnProperty.call(element.dataset, 'kbOriginalHidden')) {
+        element.dataset.kbOriginalHidden = element.hidden ? '1' : '0';
+    }
+    var originallyHidden = element.dataset.kbOriginalHidden === '1';
+    element.hidden = originallyHidden || !!shouldHide;
+}
+
+function toolbarHasWrappedRows(toolbar) {
+    if (!toolbar) {
+        return false;
+    }
+    var firstTop = null;
+    var hasWrap = false;
+    Array.prototype.forEach.call(toolbar.children, function(child) {
+        if (!child || child.hidden || child.offsetParent === null) {
+            return;
+        }
+        if (firstTop === null) {
+            firstTop = child.offsetTop;
+            return;
+        }
+        if (Math.abs(child.offsetTop - firstTop) > 2) {
+            hasWrap = true;
+        }
+    });
+    return hasWrap;
+}
+
+function applyToolbarViewportMode(mode) {
+    var toolbar = document.querySelector('.dhtmlx-gantt-toolbar');
+    if (!toolbar) {
+        return;
+    }
+
+    var addTaskBtn = document.getElementById('dhtmlx-add-task');
+    var workloadBtn = document.getElementById('dhtmlx-toggle-resources');
+    var settingsBtn = document.getElementById('dhtmlx-settings-btn');
+    var groupLabel = toolbar.querySelector('.dhtmlx-group-label');
+    var groupByWrap = toolbar.querySelector('.dhtmlx-group-by');
+    var searchWrap = toolbar.querySelector('.dhtmlx-task-search--toolbar');
+    var separators = toolbar.querySelectorAll('.dhtmlx-toolbar-separator');
+
+    var labelMode = 'full';
+    var hideGroupLabel = false;
+    var hideSearch = false;
+    var hideSeparators = false;
+    var hideGroupBlock = false;
+
+    if (mode === 1) {
+        labelMode = 'compact';
+        hideGroupLabel = true;
+        hideSeparators = true;
+    } else if (mode === 2) {
+        labelMode = 'compact';
+        hideGroupLabel = true;
+        hideSearch = true;
+        hideSeparators = true;
+    } else if (mode >= 3) {
+        labelMode = 'icon';
+        hideGroupLabel = true;
+        hideSearch = true;
+        hideSeparators = true;
+        hideGroupBlock = true;
+    }
+
+    renderToolbarButtonLabel(addTaskBtn, labelMode);
+    renderToolbarButtonLabel(workloadBtn, labelMode);
+    renderToolbarButtonLabel(settingsBtn, labelMode);
+
+    setResponsiveHidden(groupLabel, hideGroupLabel);
+    setResponsiveHidden(searchWrap, hideSearch);
+    setResponsiveHidden(groupByWrap, hideGroupBlock);
+
+    Array.prototype.forEach.call(separators, function(separator) {
+        setResponsiveHidden(separator, hideSeparators);
+    });
+}
+
+function fitToolbarToViewport() {
+    var toolbar = document.querySelector('.dhtmlx-gantt-toolbar');
+    if (!toolbar) {
+        return;
+    }
+
+    var maxMode = 3;
+    for (var mode = 0; mode <= maxMode; mode++) {
+        applyToolbarViewportMode(mode);
+        var hasWrap = toolbarHasWrappedRows(toolbar);
+        var hasOverflow = toolbar.scrollWidth > (toolbar.clientWidth + 1);
+        if (!hasWrap && !hasOverflow) {
+            return;
+        }
+    }
+}
+
+function requestToolbarViewportFit(delay) {
+    var wait = typeof delay === 'number' ? delay : 80;
+    clearTimeout(toolbarViewportFitTimeout);
+    toolbarViewportFitTimeout = setTimeout(function() {
+        fitToolbarToViewport();
+    }, wait);
+}
+
+function setupToolbarViewportController() {
+    if (window.__toolbarViewportControllerBound) {
+        requestToolbarViewportFit(0);
+        return;
+    }
+    window.__toolbarViewportControllerBound = true;
+    window.addEventListener('resize', function() {
+        requestToolbarViewportFit(40);
+    });
+    requestToolbarViewportFit(0);
+    requestToolbarViewportFit(220);
+}
+
+function setActiveViewModeButton(mode) {
+    var viewButtons = document.querySelectorAll('.btn-dhtmlx-view');
+    viewButtons.forEach(function(button) {
+        if (button.getAttribute('data-view') === mode) {
+            button.classList.add('active');
+        } else {
+            button.classList.remove('active');
+        }
+    });
+}
+
+function setupKeyboardShortcuts() {
+    if (window.__keyboardShortcutsBound) {
+        return;
+    }
+    window.__keyboardShortcutsBound = true;
+
+    function isTypingContext(target) {
+        if (!target) {
+            return false;
+        }
+        if (target.isContentEditable) {
+            return true;
+        }
+        var tag = (target.tagName || '').toLowerCase();
+        if (tag === 'input' || tag === 'textarea' || tag === 'select') {
+            return true;
+        }
+        return !!target.closest('.gantt_cal_light, .gantt_cal_quick_info');
+    }
+
+    function executeShortcutAction(actionKey) {
+        switch (actionKey) {
+            case 'a':
+                gantt.createTask();
+                return true;
+            case 't':
+                jumpToToday();
+                return true;
+            case 'w':
+                changeViewMode('Week');
+                setActiveViewModeButton('Week');
+                return true;
+            case 'd':
+                changeViewMode('Day');
+                setActiveViewModeButton('Day');
+                return true;
+            case 'm':
+                changeViewMode('Month');
+                setActiveViewModeButton('Month');
+                return true;
+            case 'r':
+                var workloadBtn = document.getElementById('dhtmlx-toggle-resources');
+                if (workloadBtn) {
+                    workloadBtn.click();
+                    return true;
+                }
+                return false;
+        }
+        return false;
+    }
+
+    document.addEventListener('keydown', function(event) {
+        if (event.altKey || event.ctrlKey || event.metaKey) {
+            return;
+        }
+        if (isTypingContext(event.target)) {
+            return;
+        }
+        if (!event.shiftKey) {
+            return;
+        }
+        if (!event.key || event.key.length !== 1) {
+            return;
+        }
+
+        var key = event.key.toLowerCase();
+        if (executeShortcutAction(key)) {
+            event.preventDefault();
+            event.stopPropagation();
+        }
+    });
+}
+
+function setupResizablePanels() {
+    return;
+}
+
 document.addEventListener('DOMContentLoaded', function() {
     
     // Get the container element
     var container = document.getElementById('dhtmlx-gantt-chart');
     if (!container) {
+        document.body.classList.remove('dhtmlx-gantt-page-active');
+        document.documentElement.classList.remove('dhtmlx-gantt-page-active');
         // Not on Gantt page - this is expected, skip initialization
         console.debug('Gantt container not found - skipping initialization (not on Gantt page)');
         return;
     }
+    document.body.classList.add('dhtmlx-gantt-page-active');
+    document.documentElement.classList.add('dhtmlx-gantt-page-active');
     applyLegendCategoryColors();
+    window.workloadMetricMode = normalizeWorkloadMetricMode(localStorage.getItem('ganttWorkloadMetricMode'));
+    updateWorkloadLegendThresholdLabels();
     setupWorkloadLegendFilters();
     setupTaskTableSearch();
+    setupToolbarViewportController();
     // --- Group-by dropdown: navigate with &group_by=<value> (CSP-safe) ---
     if (!window.__groupByBound) {
         window.__groupByBound = true;
@@ -1048,6 +1397,9 @@ document.addEventListener('DOMContentLoaded', function() {
         console.error('Failed to initialize DHtmlX Gantt');
         return;
     }
+
+    setupKeyboardShortcuts();
+    setupResizablePanels();
     
     // Load task data from data attribute
     var taskDataString = container.getAttribute('data-tasks');
@@ -1144,8 +1496,10 @@ function initDhtmlxGantt() {
     ];
     }
     
-    // Ensure grid is visible
-    gantt.config.grid_width = 400;
+    // Ensure grid is visible.
+    gantt.config.grid_width = loadSavedGridWidth();
+    gantt.config.grid_resize = false;
+    gantt.config.keep_grid_width = true;
     gantt.config.show_grid = true;
     gantt.config.drag_resize = true;
     gantt.config.drag_move = true;
@@ -1194,13 +1548,12 @@ function initDhtmlxGantt() {
         return aValue - bValue;
     };
     
-    // Configure columns
+    // Configure columns.
     gantt.config.columns = [
-        {name: "text", label: "Task Name", tree: true, width: 200, resize: true},
-        {name: "start_date", label: "Start Date", align: "center", width: 100, resize: true, sort: "start_date"},
-        {name: "duration", label: "Duration", align: "center", width: 60, resize: true},
-        // {name: "progress", label: "Progress", align: "center", width: 80, resize: true},
-        {name: "priority", label: "Priority", align: "center", width: 80, resize: true, sort: "priority"},
+        {name: "text", label: "Task Name", tree: true, width: 200},
+        {name: "start_date", label: "Start Date", align: "center", width: 100, sort: "start_date"},
+        {name: "duration", label: "Duration", align: "center", width: 60},
+        {name: "priority", label: "Priority", align: "center", width: 80, sort: "priority"},
         {name: "add", label: "", width: 44}
     ];
     
@@ -1277,31 +1630,34 @@ function initDhtmlxGantt() {
     // (originally lived in Assets/gantt.js as a separate extension)
     gantt.templates.tooltip_text = function(start, end, task) {
         var i18n = getGanttI18n();
-        var assigneeLabel = task.assignee || i18n.unassigned || '';
-        var categoryLabel = task.group || 'No Category';  // task.group contains category name
+        var assigneeLabel = escapeTooltipHtml(task.assignee || i18n.unassigned || '');
+        var categoryLabel = escapeTooltipHtml(task.group || 'No Category');  // task.group contains category name
+        var taskText = escapeTooltipHtml(task.text || '');
+        var startLabel = escapeTooltipHtml(gantt.templates.tooltip_date_format(start));
+        var endLabel = escapeTooltipHtml(gantt.templates.tooltip_date_format(end));
+        var safeLink = task.link ? escapeTooltipHtml(task.link) : '';
         var html = "";
 
         if (isMilestoneTask(task)) {
-            html += "<b>Milestone:</b> " + task.text + "<br/>";
-            html += "<b>Date:</b> " + gantt.templates.tooltip_date_format(start) + "<br/>";
-            html += "<b>Assigned to:</b> " + assigneeLabel;
+            html += "<div class='kb-tooltip-row'><b>Milestone:</b> " + taskText + "</div>";
+            html += "<div class='kb-tooltip-row'><b>Date:</b> " + startLabel + "</div>";
+            html += "<div class='kb-tooltip-row'><b>Assigned to:</b> " + assigneeLabel + "</div>";
 
             if (task.link) {
-                html += "<br/><a href='" + task.link + "' target='_blank'>View in Kanboard</a>";
+                html += "<div class='kb-tooltip-link'><a href='" + safeLink + "' target='_blank' rel='noopener noreferrer'>View in Kanboard</a></div>";
             }
             return html;
         }
         
-        html += "<b>Task:</b> " + task.text + "<br/>";
-        html += "<b>Category:</b> <span style='font-weight:bold;'>" + categoryLabel + "</span><br/>";
-        html += "<b>Assigned to:</b> " + assigneeLabel + "<br/>";
-        html += "<b>Start:</b> " + gantt.templates.tooltip_date_format(start) + "<br/>";
-        html += "<b>End:</b> " + gantt.templates.tooltip_date_format(end) + "<br/>";
-        // html += "<b>Progress:</b> " + Math.round(task.progress * 100) + "%";
+        html += "<div class='kb-tooltip-row'><b>Task:</b> " + taskText + "</div>";
+        html += "<div class='kb-tooltip-row'><b>Category:</b> <span class='kb-tooltip-strong'>" + categoryLabel + "</span></div>";
+        html += "<div class='kb-tooltip-row'><b>Assigned to:</b> " + assigneeLabel + "</div>";
+        html += "<div class='kb-tooltip-row'><b>Start:</b> " + startLabel + "</div>";
+        html += "<div class='kb-tooltip-row'><b>End:</b> " + endLabel + "</div>";
         
         // Preserve the \"View in Kanboard\" link behavior from Assets/gantt.js
         if (task.link) {
-            html += "<br/><a href='" + task.link + "' target='_blank'>View in Kanboard</a>";
+            html += "<div class='kb-tooltip-link'><a href='" + safeLink + "' target='_blank' rel='noopener noreferrer'>View in Kanboard</a></div>";
         }
         
         return html;
@@ -1328,30 +1684,8 @@ function initDhtmlxGantt() {
         });
     }
     
-    // Keyboard shortcuts for common operations (Ctrl/Cmd + N/S)
-    document.addEventListener('keydown', function(e) {
-        if (!e.ctrlKey && !e.metaKey) {
-            return;
-        }
-        
-        switch (e.key) {
-            case 'n':
-                e.preventDefault();
-                gantt.createTask();
-                break;
-            case 's':
-                e.preventDefault();
-                // Save all changes (if auto-save is disabled) - informational message
-                if (typeof gantt.message === 'function') {
-                    gantt.message("Changes saved automatically");
-                }
-                break;
-        }
-    });
-    
-    //new
-
-
+    // Keyboard shortcuts are handled via setupKeyboardShortcuts() using
+    // low-conflict Shift + key actions.
 
     // new code for lightbox + link to kb
     // Configure lightbox sections to add "View in Kanboard" button
@@ -2582,12 +2916,14 @@ gantt.form_blocks["template"] = {
                 // Force DHTMLX to recalculate dimensions
                 gantt.setSizes();
                 gantt.render();
+                requestToolbarViewportFit(0);
             }, 250);
         });
         
         // Initial sizing after initialization
         setTimeout(function() {
             gantt.setSizes();
+            requestToolbarViewportFit(0);
         }, 100);
         
         // ✅ SETUP TOGGLE FOR MOVE DEPENDENCIES WITH TASK
@@ -3183,14 +3519,104 @@ function shouldCountTaskInWorkload(task) {
     if (isGroupingHeaderTask(task)) {
         return false;
     }
+    if (!shouldDisplayTaskWithUnassignedToggle(task)) {
+        return false;
+    }
     return true;
 }
 
-function getWorkloadStatusClass(taskCount) {
-    if (taskCount > 5) {
+function normalizeWorkloadMetricMode(value) {
+    return value === 'effort' ? 'effort' : 'count';
+}
+
+function getWorkloadMetricMode() {
+    window.workloadMetricMode = normalizeWorkloadMetricMode(window.workloadMetricMode || localStorage.getItem('ganttWorkloadMetricMode'));
+    return window.workloadMetricMode;
+}
+
+function getWorkloadThresholdConfig() {
+    var mode = getWorkloadMetricMode();
+    if (mode === 'effort') {
+        return {
+            availableMax: 16,
+            busyMax: 32,
+            legendLabels: {
+                available: '0-16h',
+                busy: '17-32h',
+                overloaded: '33h+'
+            },
+            columnHeader: 'Planned Hours',
+            panelTitle: 'Estimated Effort per Person - Capacity Summary'
+        };
+    }
+
+    return {
+        availableMax: 2,
+        busyMax: 5,
+        legendLabels: {
+            available: '0-2',
+            busy: '3-5',
+            overloaded: '6+'
+        },
+        columnHeader: 'Task Count',
+        panelTitle: 'Tasks per Person - Workload Summary'
+    };
+}
+
+function updateWorkloadLegendThresholdLabels() {
+    var thresholdConfig = getWorkloadThresholdConfig();
+    var titleNode = document.getElementById('workload-panel-title');
+    if (titleNode) {
+        titleNode.textContent = thresholdConfig.panelTitle;
+    }
+
+    var availableBadge = document.querySelector('.workload-threshold-item[data-workload-filter="workload-available"] .workload-badge');
+    var busyBadge = document.querySelector('.workload-threshold-item[data-workload-filter="workload-busy"] .workload-badge');
+    var overloadedBadge = document.querySelector('.workload-threshold-item[data-workload-filter="workload-overloaded"] .workload-badge');
+
+    if (availableBadge) {
+        availableBadge.textContent = thresholdConfig.legendLabels.available;
+    }
+    if (busyBadge) {
+        busyBadge.textContent = thresholdConfig.legendLabels.busy;
+    }
+    if (overloadedBadge) {
+        overloadedBadge.textContent = thresholdConfig.legendLabels.overloaded;
+    }
+}
+
+function toPositiveNumber(value) {
+    var n = parseFloat(value);
+    if (!isFinite(n) || n <= 0) {
+        return 0;
+    }
+    return n;
+}
+
+function getTaskEstimatedEffortHours(task) {
+    if (!task || typeof task !== 'object') {
+        return 0;
+    }
+
+    var effort = toPositiveNumber(task.effort_estimated);
+    if (effort > 0) {
+        return effort;
+    }
+
+    effort = toPositiveNumber(task.time_estimated);
+    if (effort > 0) {
+        return effort;
+    }
+
+    return 0;
+}
+
+function getWorkloadStatusClass(metricValue) {
+    var thresholds = getWorkloadThresholdConfig();
+    if (metricValue > thresholds.busyMax) {
         return 'workload-overloaded';
     }
-    if (taskCount > 2) {
+    if (metricValue > thresholds.availableMax) {
         return 'workload-busy';
     }
     return 'workload-available';
@@ -3206,8 +3632,34 @@ function getWorkloadStatusLabel(statusClass) {
     return 'Available';
 }
 
+function getWorkloadMetricValueForPerson(person) {
+    var mode = getWorkloadMetricMode();
+    if (mode === 'effort') {
+        return person.effortHours || 0;
+    }
+    return person.taskCount || 0;
+}
+
+function formatWorkloadMetricValue(value) {
+    var mode = getWorkloadMetricMode();
+    if (mode === 'effort') {
+        var roundedHours = Math.round(value * 10) / 10;
+        return (roundedHours % 1 === 0 ? roundedHours.toFixed(0) : roundedHours.toFixed(1)) + 'h';
+    }
+    return String(Math.round(value));
+}
+
+function formatTaskEffortLabel(value) {
+    if (!(value > 0)) {
+        return '';
+    }
+    var roundedHours = Math.round(value * 10) / 10;
+    return (roundedHours % 1 === 0 ? roundedHours.toFixed(0) : roundedHours.toFixed(1)) + 'h';
+}
+
 function calculateWorkloadStatus(tasks) {
     var workloadMap = {};
+    var metricMode = getWorkloadMetricMode();
     
     tasks.forEach(function(task) {
         if (!shouldCountTaskInWorkload(task)) {
@@ -3222,24 +3674,34 @@ function calculateWorkloadStatus(tasks) {
             workloadMap[ownerId] = {
                 name: assignee,
                 tasks: [],
-                taskCount: 0
+                taskCount: 0,
+                effortHours: 0,
+                unestimatedCount: 0
             };
         }
+
+        var taskEffortHours = getTaskEstimatedEffortHours(task);
         
         workloadMap[ownerId].tasks.push({
             id: task.id,
             text: task.text,
             start: task.start_date,
-            end: task.end_date
+            end: task.end_date,
+            effortHours: taskEffortHours
         });
         workloadMap[ownerId].taskCount++;
+        workloadMap[ownerId].effortHours += taskEffortHours;
+        if (taskEffortHours <= 0) {
+            workloadMap[ownerId].unestimatedCount++;
+        }
     });
     
     // Calculate workload status for each person
     var statusMap = {};
     for (var ownerId in workloadMap) {
         var person = workloadMap[ownerId];
-        var status = getWorkloadStatusClass(person.taskCount);
+        var metricValue = metricMode === 'effort' ? person.effortHours : person.taskCount;
+        var status = getWorkloadStatusClass(metricValue);
         statusMap[ownerId] = status;
     }
     
@@ -3259,15 +3721,19 @@ function getWorkloadClassForTask(task) {
 function updateWorkloadPanel(tasks, resources) {
     var workloadContent = document.getElementById('workload-content');
     if (!workloadContent) return;
+
+    updateWorkloadLegendThresholdLabels();
     
     // Calculate workload status (updates global map)
     var workloadMap = calculateWorkloadStatus(tasks);
+    var metricMode = getWorkloadMetricMode();
+    var thresholdConfig = getWorkloadThresholdConfig();
     
     // Build HTML table
     var html = '<table class="workload-table">';
     html += '<thead><tr>';
     html += '<th class="workload-col-person">Person</th>';
-    html += '<th class="workload-col-count" style="text-align: center;">Task Count</th>';
+    html += '<th class="workload-col-count" style="text-align: center;">' + thresholdConfig.columnHeader + '</th>';
     html += '<th class="workload-col-status" style="text-align: center;">Workload</th>';
     html += '<th class="workload-col-tasks">Tasks</th>';
     html += '</tr></thead>';
@@ -3277,7 +3743,7 @@ function updateWorkloadPanel(tasks, resources) {
     var activeFilter = normalizeWorkloadLegendFilter(window.workloadLegendFilter);
     if (activeFilter !== 'all') {
         workloadEntries = workloadEntries.filter(function(person) {
-            return getWorkloadStatusClass(person.taskCount) === activeFilter;
+            return getWorkloadStatusClass(getWorkloadMetricValueForPerson(person)) === activeFilter;
         });
     }
     
@@ -3287,19 +3753,36 @@ function updateWorkloadPanel(tasks, resources) {
             : 'No people match the selected workload filter';
         html += '<tr><td colspan="4" class="workload-empty-state">' + emptyStateText + '</td></tr>';
     } else {
+        workloadEntries.sort(function(a, b) {
+            return getWorkloadMetricValueForPerson(b) - getWorkloadMetricValueForPerson(a);
+        });
+
         workloadEntries.forEach(function(person) {
-            var badgeClass = getWorkloadStatusClass(person.taskCount);
+            var metricValue = getWorkloadMetricValueForPerson(person);
+            var badgeClass = getWorkloadStatusClass(metricValue);
             var statusText = getWorkloadStatusLabel(badgeClass);
+            var metricText = formatWorkloadMetricValue(metricValue);
             
             html += '<tr class="workload-row">';
             html += '<td class="workload-person-cell"><strong class="workload-person-name">' + person.name + '</strong></td>';
-            html += '<td class="workload-count-cell" style="text-align: center;"><span class="workload-badge ' + badgeClass + '">' + person.taskCount + '</span></td>';
+            html += '<td class="workload-count-cell" style="text-align: center;"><span class="workload-badge ' + badgeClass + '">' + metricText + '</span>';
+            if (metricMode === 'effort') {
+                html += '<div class="workload-metric-note">' + person.taskCount + ' tasks';
+                if (person.unestimatedCount > 0) {
+                    html += ' (' + person.unestimatedCount + ' unestimated)';
+                }
+                html += '</div>';
+            }
+            html += '</td>';
             html += '<td class="workload-status-cell" style="text-align: center;"><span class="workload-status-pill ' + badgeClass + '">' + statusText + '</span></td>';
             html += '<td class="workload-tasks-cell"><div class="workload-task-list">';
             
             person.tasks.forEach(function(task) {
                 html += '<span class="workload-task-item">';
                 html += task.text;
+                if (metricMode === 'effort' && task.effortHours > 0) {
+                    html += ' (' + formatTaskEffortLabel(task.effortHours) + ')';
+                }
                 html += '</span>';
             });
             
@@ -4830,11 +5313,15 @@ function fallbackRefresh() {
         var moveDepsToggle = document.getElementById('move-dependencies-toggle');
         var showBusynessToggle = document.getElementById('show-busyness-toggle');
         var includeUnassignedToggle = document.getElementById('include-unassigned-toggle');
+        var workloadEffortToggle = document.getElementById('workload-effort-toggle');
         
         // Load saved states from localStorage (defaults: move=false, busyness=true, include-unassigned=true)
         var savedMoveDeps = localStorage.getItem('ganttMoveDependencies');
         var savedBusyness = localStorage.getItem('ganttShowBusyness');
         var savedIncludeUnassigned = localStorage.getItem('ganttIncludeUnassigned');
+        var savedWorkloadMetricMode = normalizeWorkloadMetricMode(localStorage.getItem('ganttWorkloadMetricMode'));
+        window.workloadMetricMode = savedWorkloadMetricMode;
+        updateWorkloadLegendThresholdLabels();
         
         if (moveDepsToggle) {
             moveDepsToggle.checked = savedMoveDeps === 'true';
@@ -4863,6 +5350,10 @@ function fallbackRefresh() {
             gantt.refreshData();
             gantt.render();
             updateWorkloadPanel(gantt.getTaskByTime(), []);
+        }
+
+        if (workloadEffortToggle) {
+            workloadEffortToggle.checked = savedWorkloadMetricMode === 'effort';
         }
         
         // Handle Move Dependencies toggle
@@ -4898,6 +5389,17 @@ function fallbackRefresh() {
                 gantt.refreshData();
                 gantt.render();
                 updateWorkloadPanel(gantt.getTaskByTime(), []);
+            });
+        }
+
+        if (workloadEffortToggle) {
+            workloadEffortToggle.addEventListener('change', function() {
+                var nextMode = this.checked ? 'effort' : 'count';
+                window.workloadMetricMode = normalizeWorkloadMetricMode(nextMode);
+                localStorage.setItem('ganttWorkloadMetricMode', window.workloadMetricMode);
+                updateWorkloadLegendThresholdLabels();
+                updateWorkloadPanel(gantt.getTaskByTime(), []);
+                gantt.render();
             });
         }
     }

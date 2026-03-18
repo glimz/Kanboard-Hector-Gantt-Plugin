@@ -125,6 +125,10 @@ $labels = array(
                         <input type="checkbox" id="include-unassigned-toggle" checked>
                         <span><?= t('Count unassigned tasks') ?></span>
                     </label>
+                    <label class="dhtmlx-settings-item">
+                        <input type="checkbox" id="workload-effort-toggle">
+                        <span><?= t('Use effort-based capacity (hours)') ?></span>
+                    </label>
                 </div>
             </div>
 
@@ -260,8 +264,9 @@ $labels = array(
 
         <!-- Custom Workload Panel (hidden by default) -->
         <div id="workload-panel" class="workload-panel hidden">
+            <div id="workload-panel-resizer" class="workload-panel-resizer" title="<?= t('Resize Workload Panel') ?>" aria-hidden="true"></div>
             <div class="workload-header">
-                <h4><?= t('Tasks per Person - Workload Summary') ?></h4>
+                <h4 id="workload-panel-title"><?= t('Tasks per Person - Workload Summary') ?></h4>
                 <div class="workload-threshold-legend" data-workload-filter-group>
                     <button type="button" class="workload-threshold-item" data-workload-filter="workload-available" aria-pressed="false">
                         <span class="workload-badge workload-available">0-2</span>
@@ -281,6 +286,7 @@ $labels = array(
                 <p class="workload-loading"><?= t('Loading workload data...') ?></p>
             </div>
         </div>
+
     </div>
 </section>
 

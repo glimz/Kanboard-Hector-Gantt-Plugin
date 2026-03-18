@@ -264,6 +264,8 @@ class TaskGanttFormatter extends BaseFormatter implements FormatterInterface
             'priority' => $this->mapPriority($priority),
             'color' => $color,
             'owner_id' => $ownerId,
+            'effort_estimated' => isset($task['time_estimated']) ? (float) $task['time_estimated'] : 0.0,
+            'effort_spent' => isset($task['time_spent']) ? (float) $task['time_spent'] : 0.0,
             'task_type' => $taskType,
             'child_tasks' => $childTaskIds,
             'sprint_id' => $sprintId,

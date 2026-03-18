@@ -139,11 +139,17 @@ body.gantt-dark-mode .gantt-sprint-create-link a {
 }
 
 /* ✅ RESPONSIVE LAYOUT: Full viewport height management */
+html.dhtmlx-gantt-page-active,
+body.dhtmlx-gantt-page-active {
+    overflow-y: hidden !important;
+}
+
 #main {
     display: flex !important;
     flex-direction: column !important;
     height: calc(100vh - 50px) !important; /* Account for Kanboard top nav */
-    min-height: 600px !important;
+    min-height: 0 !important;
+    max-height: calc(100vh - 50px) !important;
     overflow: hidden !important;
 }
 

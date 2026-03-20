@@ -1042,6 +1042,18 @@ function jumpToToday() {
     gantt.showDate(today);
 }
 
+function focusTodayOnInitialLoad() {
+    if (window.__ganttInitialTodayFocusDone) {
+        return;
+    }
+    window.__ganttInitialTodayFocusDone = true;
+
+    // Let any final post-init render finish before centering on today's date.
+    setTimeout(function() {
+        jumpToToday();
+    }, 60);
+}
+
 function escapeTooltipHtml(value) {
     if (value === null || value === undefined) {
         return '';
@@ -1226,20 +1238,8 @@ function applyToolbarViewportMode(mode) {
 }
 
 function fitToolbarToViewport() {
-    var toolbar = document.querySelector('.dhtmlx-gantt-toolbar');
-    if (!toolbar) {
-        return;
-    }
-
-    var maxMode = 3;
-    for (var mode = 0; mode <= maxMode; mode++) {
-        applyToolbarViewportMode(mode);
-        var hasWrap = toolbarHasWrappedRows(toolbar);
-        var hasOverflow = toolbar.scrollWidth > (toolbar.clientWidth + 1);
-        if (!hasWrap && !hasOverflow) {
-            return;
-        }
-    }
+    // Keep legacy spacing/labels behavior: do not auto-compact toolbar controls.
+    applyToolbarViewportMode(0);
 }
 
 function requestToolbarViewportFit(delay) {
@@ -1501,6 +1501,7 @@ function initDhtmlxGantt() {
     gantt.config.grid_resize = false;
     gantt.config.keep_grid_width = true;
     gantt.config.show_grid = true;
+    gantt.config.initial_scroll = false;
     gantt.config.drag_resize = true;
     gantt.config.drag_move = true;
     gantt.config.drag_project = true;
@@ -1611,7 +1612,7 @@ function initDhtmlxGantt() {
         if (isMilestoneTask(task)) {
             return "";
         }
-        
+
         return task.text;
     };
     
@@ -5246,6 +5247,8 @@ function fallbackRefresh() {
             });
         } else if (savedZoomFromStorage) {
         }
+
+        focusTodayOnInitialLoad();
     }, 100);
     
     // Statistics removed - no longer displayed

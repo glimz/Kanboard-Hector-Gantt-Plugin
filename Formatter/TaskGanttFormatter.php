@@ -103,6 +103,13 @@ class TaskGanttFormatter extends BaseFormatter implements FormatterInterface
         // Get task links for dependencies
         $links = $this->formatLinks($rawTasks);
 
+        // Sort sprints to the top so they render above regular tasks in the Gantt tree.
+        usort($tasks, function ($a, $b) {
+            $aIsSprint = (isset($a['type']) && $a['type'] === 'project') ? 1 : 0;
+            $bIsSprint = (isset($b['type']) && $b['type'] === 'project') ? 1 : 0;
+            return $bIsSprint - $aIsSprint;
+        });
+
         // --- GROUPING ---
         if ($this->groupBy === 'none') {
             return array('data' => $tasks, 'links' => $links);

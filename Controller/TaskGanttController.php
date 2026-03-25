@@ -436,10 +436,10 @@ class TaskGanttController extends BaseController
             }
 
             // ✅ Determine link type based on 'type' parameter (moved up before circular check)
-            // type = 'child' means creating parent-child relationship (subtask)
-            // type = '1' or default means creating dependency (blocks)
+            // type = 'child' means creating parent-child relationship
+            // any numeric DHTMLX type ("0" FS, "1" SS, "2" FF, "3" SF) means dependency (blocks)
             $linkType = isset($data['type']) ? $data['type'] : 'blocks';
-            $isParentChild = ($linkType === 'child' || $linkType === '1');
+            $isParentChild = ($linkType === 'child');
             $linkId = $isParentChild
                 ? $this->getLinkIdFromConfig('dhtmlgantt_link_child_id', 'is a child of')
                 : $this->getLinkIdFromConfig('dhtmlgantt_link_blocks_id', 'blocks');

@@ -500,7 +500,7 @@ function beginInlineSprintCreation() {
     
     gantt.hideLightbox();
 
-    var sprintId = gantt.createTask(sprintData, 0);
+    var sprintId = gantt.createTask(sprintData, 0, 0);
     window.__inlineSprintFlow.sprintTempId = sprintId;
     
     // Clear the starting flag now that sprint is created
@@ -1530,6 +1530,10 @@ function initDhtmlxGantt() {
         milestone: "milestone"
     };
 
+    // Allow drag-to-reorder rows in the grid panel.
+    gantt.config.order_branch = true;
+    gantt.config.order_branch_free = true;
+
     // Enable grid sorting and custom sorters.
     gantt.config.sort = true;
     gantt.sorters = gantt.sorters || {};
@@ -2376,11 +2380,48 @@ gantt.attachEvent("onLightboxSave", function(id, task, is_new) {
             if (data.result === 'ok' && data.id) {
                 var newSprintId = data.id;
                 
-                // Update the task ID in Gantt
-                if (gantt.isTaskExists(sprintTempId)) {
-                    gantt.changeTaskId(sprintTempId, newSprintId);
-                }
-                
+                // Snapshot tasks BEFORE changeTaskId so the temp sprint is still in the store.
+                // Then do changeTaskId + clearAll + re-parse all inside gantt.silent so
+                // there is only ONE render at the end — no flash of sprint at the bottom.
+                (function() {
+                    var allTasks = [];
+                    gantt.eachTask(function(t) { allTasks.push(t); });
+
+                    // Swap temp ID → real ID in the snapshot
+                    allTasks.forEach(function(t) {
+                        if (String(t.id) === String(sprintTempId)) {
+                            t.id = newSprintId;
+                        }
+                    });
+
+                    // Re-parent selected child tasks to the sprint
+                    var childSet = {};
+                    (sprintChildTasks || []).forEach(function(cid) { childSet[parseInt(cid, 10)] = true; });
+                    allTasks.forEach(function(t) {
+                        if (childSet[parseInt(t.id, 10)]) {
+                            t.parent = newSprintId;
+                            t.sprint_id = newSprintId;
+                        }
+                    });
+
+                    // Sort: sprints first
+                    allTasks.sort(function(a, b) {
+                        var aS = (a.type === 'project' || a.task_type === 'sprint') ? 1 : 0;
+                        var bS = (b.type === 'project' || b.task_type === 'sprint') ? 1 : 0;
+                        return bS - aS;
+                    });
+
+                    var links = gantt.getLinks();
+                    gantt.silent(function() {
+                        if (gantt.isTaskExists(sprintTempId)) {
+                            gantt.changeTaskId(sprintTempId, newSprintId);
+                        }
+                        gantt.clearAll();
+                        gantt.parse({ data: allTasks, links: links });
+                    });
+                    gantt.render();
+                })();
+
                 // Add to project sprints list
                 window.projectSprints = window.projectSprints || [];
                 var hasExisting = window.projectSprints.some(function(entry) {
@@ -3370,6 +3411,7 @@ function normalizeGanttData(data) {
     }
 
     normalized.data = normalized.data.map(normalizeTask).filter(Boolean);
+
     normalized.links = normalized.links.filter(function(link) {
         if (!link || typeof link !== 'object') return false;
         if (link.source === undefined || link.target === undefined) return false;

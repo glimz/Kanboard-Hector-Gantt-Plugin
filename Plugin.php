@@ -41,6 +41,7 @@ class Plugin extends Base
         $this->projectAccessMap->add('TaskGanttController', 'show', Role::PROJECT_VIEWER);
         $this->projectAccessMap->add('TaskGanttController', 'getData', Role::PROJECT_VIEWER);
         $this->projectAccessMap->add('TaskGanttController', 'getProjectMembers', Role::PROJECT_VIEWER);
+        $this->projectAccessMap->add('TaskGanttController', 'getMilestones', Role::PROJECT_VIEWER);
         $this->projectAccessMap->add('TaskGanttController', 'save', Role::PROJECT_MEMBER);
         $this->projectAccessMap->add('TaskGanttController', 'create', Role::PROJECT_MEMBER);
         $this->projectAccessMap->add('TaskGanttController', 'remove', Role::PROJECT_MEMBER);

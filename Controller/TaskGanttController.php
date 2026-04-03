@@ -1094,6 +1094,43 @@ class TaskGanttController extends BaseController
         return trim((string) $this->configModel->get('dhtmlgantt_default_search', ''));
     }
 
+    /**
+     * Return milestone task IDs for a project (used to hide them on the board)
+     */
+    public function getMilestones()
+    {
+        try {
+            $project = $this->getProject();
+            $projectId = (int) $project['id'];
+
+            $rows = $this->db->table('task_has_metadata')
+                ->join('tasks', 'id', 'task_id')
+                ->columns('task_has_metadata.task_id')
+                ->eq('tasks.project_id', $projectId)
+                ->eq('task_has_metadata.name', 'is_milestone')
+                ->eq('task_has_metadata.value', '1')
+                ->findAll();
+
+            $milestoneIds = array();
+            foreach ($rows as $row) {
+                $id = (int) ($row['task_id'] ?? ($row['task_has_metadata.task_id'] ?? 0));
+                if ($id > 0) {
+                    $milestoneIds[] = $id;
+                }
+            }
+
+            $this->response->json(array(
+                'result'       => 'ok',
+                'milestone_ids' => $milestoneIds,
+            ));
+        } catch (\Exception $e) {
+            $this->response->json(array(
+                'result'  => 'error',
+                'message' => $e->getMessage(),
+            ), 500);
+        }
+    }
+
     private function getPluginId(): string
     {
         return basename(dirname(__DIR__));

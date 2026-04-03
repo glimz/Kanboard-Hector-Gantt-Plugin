@@ -1877,6 +1877,7 @@ body:not(.gantt-dark-mode) .dhtmlx-menu-inline .btn-dhtmlx-view.active:hover {
     align-items: center !important;
     justify-content: center;
     gap: 6px;
+    white-space: nowrap;
 }
 
 #dhtmlx-zoom-in,

@@ -2787,9 +2787,58 @@ gantt.form_blocks["template"] = {
             return false;
         });
         
-        // Clear node and append button
+        // Clear node and lay it out as a flex row so buttons sit side-by-side
         node.innerHTML = '';
+        node.style.display = 'flex';
+        node.style.alignItems = 'center';
+        node.style.flexWrap = 'nowrap';
         node.appendChild(button);
+
+        // "Unparent Task" button — drives the sprint dropdown to clear the sprint
+        // association, using the same onchange path the dropdown already owns.
+        // Hidden when the task has no sprint or is itself a sprint.
+        //
+        // Use resolveSprintSelectionForTask — the same function setupSprintSelector
+        // uses — because set_value runs before setupSprintSelector sets task.sprint_id,
+        // and some tasks carry sprint_id=0 but have a sprint parent that only
+        // resolveSprintSelectionForTask detects.
+        var unparentBtn = document.createElement('button');
+        unparentBtn.type = 'button';
+        unparentBtn.style.cssText = 'margin: 5px; padding: 8px 16px; background: #f39c12; color: white; border: none; border-radius: 4px; cursor: pointer;';
+        unparentBtn.textContent = 'Unparent Task';
+
+        // Capture the live task reference here — set_value receives the actual gantt
+        // task object, so closing over it is more reliable than gantt.getSelectedId()
+        // which can return null when the lightbox was opened without a prior row click.
+        var liveTask = task;
+
+        unparentBtn.addEventListener('click', function(e) {
+            e.preventDefault();
+            e.stopPropagation();
+            liveTask.sprint_id = 0;
+            liveTask.parent = 0;
+            var lb = document.querySelector('.gantt_cal_light');
+            var sprintSel = lb ? lb.querySelector('select[title="sprint"]') : null;
+            if (sprintSel) {
+                sprintSel.value = '0';
+            }
+            return false;
+        });
+
+        // Supplemental change listener using the same direct task reference so that
+        // re-selecting a sprint after unparenting always writes back sprint_id and
+        // parent, even if the existing onchange handler gets a null from getSelectedId().
+        var lb2 = document.querySelector('.gantt_cal_light');
+        var sprintSelEl = lb2 ? lb2.querySelector('select[title="sprint"]') : null;
+        if (sprintSelEl) {
+            sprintSelEl.addEventListener('change', function() {
+                var v = parseInt(this.value, 10) || 0;
+                liveTask.sprint_id = v;
+                liveTask.parent = v > 0 ? v : 0;
+            });
+        }
+
+        node.appendChild(unparentBtn);
     },
     get_value: function(node, task, section) {
         // Handle Tasks multi-select value retrieval

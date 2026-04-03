@@ -3,6 +3,7 @@
 
     var categoryColorByCategoryId = {};
     var categoryIdByLabel = {};
+    var milestoneTaskIdSet = {};
 
     var BORDER_COLOR_BY_ID = {
         yellow: 'rgb(223, 227, 45)',
@@ -247,14 +248,59 @@
             });
     }
 
+    function hideMilestoneCards() {
+        var cards = document.querySelectorAll('#board .task-board[data-task-id]');
+        for (var i = 0; i < cards.length; i++) {
+            var taskId = parseInt(cards[i].getAttribute('data-task-id') || '0', 10);
+            if (taskId > 0 && milestoneTaskIdSet[taskId]) {
+                cards[i].style.display = 'none';
+            }
+        }
+    }
+
+    function fetchMilestoneIds(projectId) {
+        if (projectId <= 0 || typeof window.fetch !== 'function') {
+            return;
+        }
+
+        var endpoint = getAppBasePath()
+            + '?controller=TaskGanttController&action=getMilestones&plugin=DhtmlGantt&project_id='
+            + encodeURIComponent(projectId);
+
+        window.fetch(endpoint, {
+            method: 'GET',
+            headers: { 'Accept': 'application/json' }
+        })
+            .then(function (response) {
+                return response.json();
+            })
+            .then(function (payload) {
+                if (!payload || payload.result !== 'ok' || !Array.isArray(payload.milestone_ids)) {
+                    return;
+                }
+
+                milestoneTaskIdSet = {};
+                for (var i = 0; i < payload.milestone_ids.length; i++) {
+                    milestoneTaskIdSet[payload.milestone_ids[i]] = true;
+                }
+
+                hideMilestoneCards();
+            })
+            .catch(function () {
+                // Silently ignore when endpoint is unavailable
+            });
+    }
+
     function initBoardCategoryBorders() {
         var board = document.getElementById('board');
         if (!board) {
             return;
         }
 
+        var projectId = getProjectId();
         applyAllCategoryBorders();
-        fetchCategoryColors(getProjectId());
+        fetchCategoryColors(projectId);
+        fetchMilestoneIds(projectId);
 
         var scheduled = false;
         var observer = new MutationObserver(function () {
@@ -266,6 +312,7 @@
             window.requestAnimationFrame(function () {
                 scheduled = false;
                 applyAllCategoryBorders();
+                hideMilestoneCards();
             });
         });
 

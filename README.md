@@ -24,10 +24,10 @@ No additional configuration is required for a default setup.
 
 For maintainers who need to modify behavior:
 
+- If Kanboard pages stop scrolling after installing this plugin, check for any CSS that targets global Kanboard layout wrappers (notably `#main`). The Gantt view should scope full-height/overflow rules to pages that actually render the Gantt container.
 - See `KB_COMMENT_TABLE.md` for the KB_* tag index used in comments.
 - The main frontend entrypoint is `Assets/dhtmlx-init.js`.
 - Styling is split between:
   - Vendor CSS: `Assets/dhtmlxgantt.css`
   - Theme CSS: `Assets/gantt-theme.css`
   - Override CSS: `Assets/gantt-overrides.css`
-

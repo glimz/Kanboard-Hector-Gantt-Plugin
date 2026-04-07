@@ -144,8 +144,18 @@ body.gantt-dark-mode .gantt-sprint-create-link a {
     margin-top: 8px !important;
 }
 
-/* ✅ RESPONSIVE LAYOUT: Full viewport height management */
-#main {
+/* ✅ RESPONSIVE LAYOUT: Full viewport height management
+ *
+ * Kanboard uses a global `#main` wrapper on every page.
+ * Applying `overflow: hidden` to `#main` globally prevents page scrolling.
+ *
+ * Scope these overrides to pages that actually render the Gantt container.
+ * `:has()` is supported by modern browsers; if unsupported, the rule is ignored
+ * and the Gantt view falls back to normal document scrolling.
+ */
+#main:has(.dhtmlx-gantt-container),
+#main:has(#dhtmlx-gantt-container),
+#main:has(#dhtmlx-gantt-chart) {
     display: flex !important;
     flex-direction: column !important;
     height: calc(100vh - 50px) !important; /* Account for Kanboard top nav */
